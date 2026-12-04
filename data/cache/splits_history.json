@@ -1,0 +1,352 @@
+{
+ "COHX": [
+  {
+   "date": "2026-12-15",
+   "ratio": "1:4",
+   "type": "reverse"
+  }
+ ],
+ "ONDU": [
+  {
+   "date": "2026-12-15",
+   "ratio": "1:4",
+   "type": "reverse"
+  }
+ ],
+ "PATX": [
+  {
+   "date": "2026-12-15",
+   "ratio": "1:4",
+   "type": "reverse"
+  }
+ ],
+ "WDCX": [
+  {
+   "date": "2026-12-15",
+   "ratio": "1:4",
+   "type": "reverse"
+  }
+ ],
+ "WULX": [
+  {
+   "date": "2026-12-15",
+   "ratio": "1:4",
+   "type": "reverse"
+  }
+ ],
+ "ARCX": [
+  {
+   "date": "2026-12-15",
+   "ratio": "1:4",
+   "type": "reverse"
+  }
+ ],
+ "LWLX": [
+  {
+   "date": "2026-12-15",
+   "ratio": "1:4",
+   "type": "reverse"
+  }
+ ],
+ "RMBX": [
+  {
+   "date": "2026-12-15",
+   "ratio": "1:4",
+   "type": "reverse"
+  }
+ ],
+ "NEBX": [
+  {
+   "date": "2026-12-15",
+   "ratio": "1:4",
+   "type": "reverse"
+  }
+ ],
+ "NVTX": [
+  {
+   "date": "2026-12-15",
+   "ratio": "1:4",
+   "type": "reverse"
+  }
+ ],
+ "QBTX": [
+  {
+   "date": "2026-12-15",
+   "ratio": "1:4",
+   "type": "reverse"
+  }
+ ],
+ "UPSX": [
+  {
+   "date": "2026-12-15",
+   "ratio": "1:4",
+   "type": "reverse"
+  }
+ ],
+ "TGE": [
+  {
+   "date": "2026-12-09",
+   "ratio": "1:15",
+   "type": "reverse"
+  }
+ ],
+ "AAOG": [
+  {
+   "date": "2026-12-09",
+   "ratio": "1:50",
+   "type": "reverse"
+  }
+ ],
+ "AEHG": [
+  {
+   "date": "2026-12-09",
+   "ratio": "1:10",
+   "type": "reverse"
+  }
+ ],
+ "ASTG": [
+  {
+   "date": "2026-12-09",
+   "ratio": "1:10",
+   "type": "reverse"
+  }
+ ],
+ "AXTL": [
+  {
+   "date": "2026-12-09",
+   "ratio": "1:40",
+   "type": "reverse"
+  }
+ ],
+ "CBRG": [
+  {
+   "date": "2026-12-09",
+   "ratio": "1:40",
+   "type": "reverse"
+  }
+ ],
+ "CIEG": [
+  {
+   "date": "2026-12-09",
+   "ratio": "1:10",
+   "type": "reverse"
+  }
+ ],
+ "COHH": [
+  {
+   "date": "2026-12-09",
+   "ratio": "1:10",
+   "type": "reverse"
+  }
+ ],
+ "FOMG": [
+  {
+   "date": "2026-12-09",
+   "ratio": "1:10",
+   "type": "reverse"
+  }
+ ],
+ "FPSX": [
+  {
+   "date": "2026-12-09",
+   "ratio": "1:20",
+   "type": "reverse"
+  }
+ ],
+ "SNDG": [
+  {
+   "date": "2026-12-09",
+   "ratio": "1:10",
+   "type": "reverse"
+  }
+ ],
+ "CSEX": [
+  {
+   "date": "2026-12-08",
+   "ratio": "1:6",
+   "type": "reverse"
+  }
+ ],
+ "COZX": [
+  {
+   "date": "2026-12-08",
+   "ratio": "1:8",
+   "type": "reverse"
+  }
+ ],
+ "CRDU": [
+  {
+   "date": "2026-12-08",
+   "ratio": "1:8",
+   "type": "reverse"
+  }
+ ],
+ "LEUX": [
+  {
+   "date": "2026-12-08",
+   "ratio": "1:10",
+   "type": "reverse"
+  }
+ ],
+ "ONX": [
+  {
+   "date": "2026-12-08",
+   "ratio": "1:6",
+   "type": "reverse"
+  }
+ ],
+ "SNXX": [
+  {
+   "date": "2026-12-08",
+   "ratio": "1:8",
+   "type": "reverse"
+  }
+ ],
+ "LABX": [
+  {
+   "date": "2026-12-08",
+   "ratio": "1:8",
+   "type": "reverse"
+  }
+ ],
+ "CIEX": [
+  {
+   "date": "2026-12-08",
+   "ratio": "1:6",
+   "type": "reverse"
+  }
+ ],
+ "CWVX": [
+  {
+   "date": "2026-12-08",
+   "ratio": "1:8",
+   "type": "reverse"
+  }
+ ],
+ "JOBX": [
+  {
+   "date": "2026-12-08",
+   "ratio": "1:6",
+   "type": "reverse"
+  }
+ ],
+ "RGTU": [
+  {
+   "date": "2026-12-08",
+   "ratio": "1:8",
+   "type": "reverse"
+  }
+ ],
+ "SMU": [
+  {
+   "date": "2026-12-08",
+   "ratio": "1:6",
+   "type": "reverse"
+  }
+ ],
+ "ACP": [
+  {
+   "date": "2026-12-07",
+   "ratio": "1:4",
+   "type": "reverse"
+  }
+ ],
+ "MYND": [
+  {
+   "date": "2026-12-07",
+   "ratio": "2:15",
+   "type": "reverse"
+  }
+ ],
+ "SITM": [
+  {
+   "date": "2026-12-07",
+   "ratio": "3:1",
+   "type": "forward"
+  }
+ ],
+ "CAN": [
+  {
+   "date": "2026-12-04",
+   "ratio": "1:25",
+   "type": "reverse"
+  }
+ ],
+ "CCHH": [
+  {
+   "date": "2026-12-04",
+   "ratio": "1:3",
+   "type": "reverse"
+  }
+ ],
+ "INVZ": [
+  {
+   "date": "2026-12-04",
+   "ratio": "1:20",
+   "type": "reverse"
+  }
+ ],
+ "CIFG": [
+  {
+   "date": "2026-12-04",
+   "ratio": "1:50",
+   "type": "reverse"
+  }
+ ],
+ "IREG": [
+  {
+   "date": "2026-12-04",
+   "ratio": "1:15",
+   "type": "reverse"
+  }
+ ],
+ "MPG": [
+  {
+   "date": "2026-12-04",
+   "ratio": "1:10",
+   "type": "reverse"
+  }
+ ],
+ "ONDG": [
+  {
+   "date": "2026-12-04",
+   "ratio": "1:20",
+   "type": "reverse"
+  }
+ ],
+ "USGG": [
+  {
+   "date": "2026-12-04",
+   "ratio": "1:20",
+   "type": "reverse"
+  }
+ ],
+ "UUUG": [
+  {
+   "date": "2026-12-04",
+   "ratio": "1:20",
+   "type": "reverse"
+  }
+ ],
+ "MDXH": [
+  {
+   "date": "2026-12-04",
+   "ratio": "1:20",
+   "type": "reverse"
+  }
+ ],
+ "CHSN": [
+  {
+   "date": "2026-12-03",
+   "ratio": "1:100",
+   "type": "reverse"
+  }
+ ],
+ "FCHL": [
+  {
+   "date": "2026-12-03",
+   "ratio": "1:200",
+   "type": "reverse"
+  }
+ ]
+}

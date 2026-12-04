@@ -1,0 +1,1139 @@
+/* NCB 美股核心交易池篩選器 — 前端主程式 */
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. 方案預設值
+  // =========================================================================
+  const PRESETS = {
+    growth: {
+      name: 'NCB 成長版',
+      minMcapB: 25,          // 個股市值 ≥ 25 億美元
+      stockDvM: 15,          // 個股 30 日均成交額 ≥ 1,500 萬美元
+      stockSvW: 0,           // 0 = 不限制股數（避免誤殺高價股）
+      minPrice: 5,           // 收盤價 ≥ 5 美元
+      etfAumB: 5,            // ETF AUM ≥ 5 億美元
+      etfDvM: 10,            // ETF 30 日均成交額 ≥ 1,000 萬美元
+      minMonths: 1,          // 上市滿 1 個月（放行正規新 IPO）
+      warnBandPct: 5,        // 5% 預警帶
+      hotRescue: true,       // 啟用熱門豁免（不錯殺年輕人熱門股）
+      hotDvM: 100,           // 日均成交額 ≥ 1 億美元自動視為熱門
+      allowHyEtf: true,      // 允許高收益債 ETF
+      dedupe: true,          // 同公司多類別股自動去重
+      strictWarn: false,     // 預警帶視為不通過
+    },
+    conservative: {
+      name: '藍籌保守版',
+      minMcapB: 150,
+      stockDvM: 50,
+      stockSvW: 50,
+      minPrice: 10,
+      etfAumB: 20,
+      etfDvM: 30,
+      minMonths: 12,
+      warnBandPct: 5,
+      hotRescue: true,
+      hotDvM: 200,
+      allowHyEtf: false,
+      dedupe: true,
+      strictWarn: false,
+    },
+  };
+
+  // 硬性排除規則用的關鍵字
+  const RE_ETF_BLOCKED = /(\b2X\b|\b3X\b|\b-1X\b|\b-2X\b|\b-3X\b|1\.5X|1\.75X|2\.0X|ULTRA|ULTRAPRO|INVERSE|\bSHORT\b|\bBEAR\b|LEVERAGED|\bVIX\b|VOLATILITY|\bETN\b|DAILY\s+\d+X|TARGET\s+2X)/i;
+  const RE_ETF_HY = /(HIGH YIELD|JUNK BOND|FALLING ANGEL|HYG|JNK)/i;
+  const RE_PTP = /(\bL\.P\.|\bLP\b|LIMITED PARTNERSHIP|MASTER LIMITED|\bMLP\b|PARTNERS L\.P\.|PARTNERS LP|ROYALTY TRUST|COMMODITY INDEX FUND|UNITED STATES OIL FUND|UNITED STATES NATURAL GAS|PROSHARES.*FUTURES|INVESCO DB )/i;
+  const RE_SPAC = /(ACQUISITION CORP|ACQUISITION CO\b|BLANK CHECK|\bSPAC\b|MERGER CORP|HOLDINGS ACQUISITION)/i;
+  const RE_OTC_SYM = /^[A-Z]{4}[FYQ]$/;
+  const STOCK_EXCHANGES = new Set(['NYSE', 'NASDAQ']);
+  const ETF_EXCHANGES = new Set(['NYSE', 'NASDAQ', 'NYSE Arca', 'Cboe BZX']);
+
+  // 狀態
+  const state = {
+    nav: 'list',
+    meta: null,
+    items: [],
+    barsCache: null,
+    barsPromise: null,
+    preset: 'growth',
+    params: { ...PRESETS.growth },
+    evals: [],
+    filtered: [],
+    filters: { q: '', asset: 'all', status: 'pool', hotOnly: false, mineOnly: false, sort: 'dv', page: 1, pageSize: 50 },
+    holdings: new Set(),
+    notes: {},
+    liveQuotes: {},
+    drawerSym: null,
+    charts: {},
+  };
+
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+
+  // =========================================================================
+  // 2. 本機持久化（持倉星號、備註、自訂門檻）
+  // =========================================================================
+  function loadLocal() {
+    try {
+      const h = JSON.parse(localStorage.getItem('ncb_holdings') || '[]');
+      if (Array.isArray(h)) state.holdings = new Set(h);
+      const n = JSON.parse(localStorage.getItem('ncb_notes') || '{}');
+      if (n && typeof n === 'object') state.notes = n;
+      const savedPreset = localStorage.getItem('ncb_preset');
+      if (savedPreset && PRESETS[savedPreset]) state.preset = savedPreset;
+      const savedParams = JSON.parse(localStorage.getItem('ncb_params') || 'null');
+      state.params = { ...PRESETS[state.preset], ...(savedParams || {}) };
+    } catch {}
+  }
+  function saveLocal() {
+    try {
+      localStorage.setItem('ncb_holdings', JSON.stringify([...state.holdings]));
+      localStorage.setItem('ncb_notes', JSON.stringify(state.notes));
+      localStorage.setItem('ncb_preset', state.preset);
+      localStorage.setItem('ncb_params', JSON.stringify(state.params));
+    } catch {}
+  }
+
+  // =========================================================================
+  // 3. 格式化工具
+  // =========================================================================
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function fmtSize(usd) {
+    if (usd == null || !isFinite(usd) || usd <= 0) return '—';
+    const yi = usd / 1e8;
+    if (yi >= 10000) return `${(yi / 10000).toFixed(2)}兆`;
+    if (yi >= 100) return `${Math.round(yi).toLocaleString()}億`;
+    return `${yi.toFixed(1)}億`;
+  }
+  function fmtDv(usd) {
+    if (usd == null || !isFinite(usd) || usd <= 0) return '—';
+    if (usd >= 1e9) return `$${(usd / 1e9).toFixed(2)}B`;
+    if (usd >= 1e6) return `$${(usd / 1e6).toFixed(1)}M`;
+    return `$${Math.round(usd / 1e3)}K`;
+  }
+  function fmtPrice(p) {
+    if (p == null || !isFinite(p)) return '—';
+    return p >= 1000 ? `$${p.toLocaleString('en-US', { maximumFractionDigits: 0 })}` : `$${p.toFixed(2)}`;
+  }
+  function fmtChg(c) {
+    if (c == null || !isFinite(c)) return '';
+    return `${c >= 0 ? '+' : ''}${c.toFixed(2)}%`;
+  }
+  function monthsBetween(iso, refIso) {
+    if (!iso || !refIso) return null;
+    const a = iso.split('-').map(Number);
+    const b = refIso.split('-').map(Number);
+    if (a.length !== 3 || b.length !== 3 || a.some(isNaN)) return null;
+    return (b[0] - a[0]) * 12 + (b[1] - a[1]) + (b[2] >= a[2] ? 0 : -1);
+  }
+  function calcTrend30(cl) {
+    if (!cl || cl.length < 2 || !cl[0]) return null;
+    return ((cl[cl.length - 1] / cl[0]) - 1) * 100;
+  }
+
+  function toast(msg, kind = '') {
+    const box = $('#toast-box');
+    const el = document.createElement('div');
+    el.className = `toast ${kind}`;
+    el.textContent = msg;
+    box.appendChild(el);
+    setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 260); }, 2800);
+  }
+
+  // =========================================================================
+  // 4. 三層規則引擎
+  // =========================================================================
+  function evalOne(it, p, asOf) {
+    const isEtf = it.t === 'etf';
+    const nameAll = `${it.n || ''} ${it.fn || ''}`;
+    const rules = [];
+    const hardFails = [];
+    const softFails = [];
+    const warns = [];
+    const tags = []; // {label, cls}
+    const px = it.px;
+    const dvM = it.dv != null ? it.dv / 1e6 : null;
+    const svW = it.sv != null ? it.sv / 1e4 : null;
+    const sizeYi = isEtf ? (it.aum != null ? it.aum / 1e8 : null) : (it.mc != null ? it.mc / 1e8 : null);
+    const held = state.holdings.has(it.s);
+
+    // 判斷是否為熱門標的（軟門檻豁免對象）
+    const isHighVolHot = dvM != null && dvM >= p.hotDvM;
+    const isHot = Boolean(it.hotList || isHighVolHot);
+
+    // ---------- 第一層：硬性規則（永不豁免） ----------
+    // 1. 交易所
+    const exOk = isEtf ? ETF_EXCHANGES.has(it.ex) : STOCK_EXCHANGES.has(it.ex);
+    if (!exOk) {
+      hardFails.push({ id: 'exchange', label: '非主板交易所', detail: `掛牌於 ${it.ex || '未知'}` });
+      rules.push({ id: 'exchange', name: '掛牌交易所', status: 'fail', hard: true, detail: `${it.ex || '未知'}（要求 ${isEtf ? 'NYSE / NASDAQ / Arca / Cboe' : 'NYSE / NASDAQ'}）` });
+    } else {
+      rules.push({ id: 'exchange', name: '掛牌交易所', status: 'pass', detail: it.ex });
+    }
+
+    // 2. OTC / 場外代號
+    if (RE_OTC_SYM.test(it.s)) {
+      hardFails.push({ id: 'otc', label: 'OTC 場外代號', detail: `${it.s} 屬場外 F/Y/Q 結尾代碼` });
+      tags.push({ label: 'OTC', cls: 'tag-bad' });
+      rules.push({ id: 'otc', name: 'OTC／粉單排雷', status: 'fail', hard: true, detail: '場外代號，強制排除' });
+    }
+
+    // 3. 特殊證券（Warrant / Unit / Right / Preferred / Notes / SPAC）
+    const badSecMap = { warrant: 'Warrant 權證', unit: 'Unit 單位股', right: 'Rights 供股權', preferred: 'Preferred 特別股', notes: '債券/票據' };
+    if (badSecMap[it.st]) {
+      hardFails.push({ id: 'special', label: badSecMap[it.st], detail: '複雜證券結構，禁止入池' });
+      tags.push({ label: badSecMap[it.st], cls: 'tag-bad' });
+      rules.push({ id: 'special', name: '證券結構檢查', status: 'fail', hard: true, detail: badSecMap[it.st] });
+    } else if (!isEtf && (it.sic === '6770' || RE_SPAC.test(nameAll))) {
+      hardFails.push({ id: 'spac', label: 'SPAC 殼股', detail: it.sic === '6770' ? 'SEC SIC 6770 Blank Checks' : '名稱命中 SPAC 關鍵字' });
+      tags.push({ label: 'SPAC', cls: 'tag-bad' });
+      rules.push({ id: 'spac', name: 'SPAC 排雷', status: 'fail', hard: true, detail: 'SPAC 殼股，強制排除' });
+    } else if (RE_PTP.test(nameAll)) {
+      hardFails.push({ id: 'ptp', label: 'PTP (10%稅)', detail: '合夥企業／商品期貨基金，涉 IRS 1446(f) 10% 賣出預扣稅' });
+      tags.push({ label: 'PTP 10%稅', cls: 'tag-bad' });
+      rules.push({ id: 'ptp', name: 'PTP 稅務排雷', status: 'fail', hard: true, detail: '涉 IRS 1446(f) 10% 預扣稅，強制排除' });
+    } else {
+      rules.push({ id: 'struct', name: '結構與稅務排雷', status: 'pass', detail: '非 SPAC / PTP / 權證 / 特別股' });
+    }
+
+    // 4. ETF 槓桿 / 反向 / ETN
+    if (isEtf) {
+      const hay = `${it.s} ${nameAll} ${it.cat || ''}`;
+      if (RE_ETF_BLOCKED.test(hay)) {
+        hardFails.push({ id: 'etfLev', label: '槓桿／反向 ETF', detail: '頻繁反向拆股與損耗，強制排除' });
+        tags.push({ label: '槓桿/反向', cls: 'tag-bad' });
+        rules.push({ id: 'etfLev', name: 'ETF 類型檢查', status: 'fail', hard: true, detail: '槓桿／反向／波動率 ETF 或 ETN' });
+      } else if (RE_ETF_HY.test(hay) && !p.allowHyEtf) {
+        softFails.push({ id: 'etfHy', label: '高收益債 ETF', detail: '目前方案關閉高收益債 ETF' });
+        rules.push({ id: 'etfHy', name: 'ETF 類型檢查', status: 'fail', detail: '高收益債 ETF（可在門檻開啟）' });
+      } else {
+        rules.push({ id: 'etfLev', name: 'ETF 類型檢查', status: 'pass', detail: it.cat || '一般 ETF' });
+      }
+    }
+
+    // 5. 反向拆股（24 個月內，或即將生效）
+    if (it.rs) {
+      hardFails.push({ id: 'rsplit', label: '近 24 月反向拆股', detail: `${it.rs.date}（${it.rs.ratio || 'Reverse'}，來源：${it.rs.src}）` });
+      tags.push({ label: '反向拆股', cls: 'tag-bad' });
+      rules.push({ id: 'rsplit', name: '24 個月反向拆股', status: 'fail', hard: true, detail: `${it.rs.date} 發生反向拆股 ${it.rs.ratio || ''}` });
+    } else if (it.rsUpcoming) {
+      hardFails.push({ id: 'rsplit', label: '即將反向拆股', detail: `預計 ${it.rsUpcoming.date}（${it.rsUpcoming.ratio}）` });
+      tags.push({ label: '將反向拆股', cls: 'tag-bad' });
+      rules.push({ id: 'rsplit', name: '24 個月反向拆股', status: 'fail', hard: true, detail: `已公告將於 ${it.rsUpcoming.date} 反向拆股` });
+    } else {
+      rules.push({ id: 'rsplit', name: '24 個月反向拆股', status: it.rsChk ? 'pass' : 'info', detail: it.rsChk ? '無記錄' : '未查到拆股記錄' });
+    }
+
+    // 6. 合規／退市／破產
+    const k8 = it.k8 || {};
+    const badComp = [];
+    if (it.fs) badComp.push(`Nasdaq 財務狀態：${it.fs}`);
+    if (k8.bk) badComp.push(`SEC 8-K 1.03 破產（${k8.bk}）`);
+    if (k8.dl) badComp.push(`SEC 8-K 3.01 退市預警（${k8.dl}）`);
+    if (k8.rst) badComp.push(`SEC 8-K 4.02 財報重編（${k8.rst}）`);
+    if (badComp.length) {
+      hardFails.push({ id: 'compliance', label: '合規／退市異常', detail: badComp.join('；') });
+      tags.push({ label: '合規預警', cls: 'tag-bad' });
+      rules.push({ id: 'compliance', name: 'SEC / 交易所合規', status: 'fail', hard: true, detail: badComp.join('；') });
+    } else if (k8.aud) {
+      warns.push({ id: 'auditor', label: '更換會計師', detail: `SEC 8-K 4.01（${k8.aud}）` });
+      rules.push({ id: 'compliance', name: 'SEC / 交易所合規', status: 'warn', detail: `近 12 月更換會計師（${k8.aud}），建議抽查` });
+    } else {
+      rules.push({ id: 'compliance', name: 'SEC / 交易所合規', status: it.secChk || isEtf ? 'pass' : 'info', detail: it.secChk ? '近 12 月無 8-K 重大異常' : (isEtf ? 'ETF 不適用 8-K' : '尚未掃描 SEC 8-K') });
+    }
+
+    // ---------- 第二層：量化門檻 ----------
+    function checkThreshold(id, name, val, minVal, unit, fmtV, isSoft) {
+      if (minVal <= 0) {
+        rules.push({ id, name, status: 'pass', detail: `${val != null ? fmtV(val) : '—'}（不限制）` });
+        return;
+      }
+      if (val == null || !isFinite(val)) {
+        warns.push({ id, label: `${name}缺失`, detail: `要求 ≥ ${minVal}${unit}` });
+        rules.push({ id, name, status: 'warn', detail: `數據缺失（要求 ≥ ${minVal}${unit}）` });
+        return;
+      }
+      if (val < minVal) {
+        const obj = { id, label: `${name}不足`, detail: `${fmtV(val)} < 門檻 ${minVal}${unit}`, soft: isSoft };
+        softFails.push(obj);
+        rules.push({ id, name, status: 'fail', soft: isSoft, detail: `${fmtV(val)} < 門檻 ${minVal}${unit}` });
+        return;
+      }
+      const ceiling = minVal * (1 + p.warnBandPct / 100);
+      if (p.warnBandPct > 0 && val <= ceiling) {
+        warns.push({ id, label: `${name}臨界`, detail: `${fmtV(val)} 落於 ${p.warnBandPct}% 預警帶` });
+        rules.push({ id, name, status: 'warn', detail: `${fmtV(val)} 落於 ${p.warnBandPct}% 預警帶（門檻 ${minVal}${unit}）` });
+        return;
+      }
+      rules.push({ id, name, status: 'pass', detail: `${fmtV(val)} ≥ ${minVal}${unit}` });
+    }
+
+    // 市值 / AUM（軟）
+    if (isEtf) {
+      checkThreshold('aum', 'ETF 資產規模', sizeYi, p.etfAumB, '億', (v) => `${v.toFixed(1)}億`, true);
+    } else {
+      checkThreshold('mcap', '個股市值', sizeYi, p.minMcapB, '億', (v) => `${v.toFixed(1)}億`, true);
+    }
+
+    // 30 日均成交額（核心流動性：若連 500 萬美元都不到不豁免）
+    const dvMin = isEtf ? p.etfDvM : p.stockDvM;
+    checkThreshold('dv', '30 日均成交額', dvM, dvMin, 'M', (v) => `$${v.toFixed(1)}M`, false);
+
+    // 30 日均量（軟）
+    if (!isEtf) {
+      checkThreshold('sv', '30 日均成交量', svW, p.stockSvW, '萬股', (v) => `${v.toFixed(0)}萬股`, true);
+    }
+
+    // 收盤價（軟）
+    checkThreshold('price', '收盤價', px, p.minPrice, '美元', (v) => `$${v.toFixed(2)}`, true);
+
+    // 上市滿月數（軟）
+    const mos = monthsBetween(it.ld, asOf);
+    const isApproxYear = it.ld && it.ld.endsWith('-01-01') && (it.lsrc || '').includes('年份');
+    if (p.minMonths <= 0) {
+      rules.push({ id: 'listing', name: '上市滿月數', status: 'pass', detail: it.ld ? `${it.ld}（不限制）` : '不限制' });
+    } else if (mos == null) {
+      warns.push({ id: 'listing', label: '上市日缺失', detail: `要求 ≥ ${p.minMonths} 個月` });
+      rules.push({ id: 'listing', name: '上市滿月數', status: 'warn', detail: '上市日期缺失' });
+    } else if (mos < p.minMonths) {
+      softFails.push({ id: 'listing', label: '上市未滿', detail: `上市約 ${mos} 個月（${it.ld}）< ${p.minMonths} 個月`, soft: true });
+      rules.push({ id: 'listing', name: '上市滿月數', status: 'fail', soft: true, detail: `僅上市 ${mos} 個月（${it.ld}）< ${p.minMonths} 個月` });
+    } else if (isApproxYear) {
+      const worst = monthsBetween(`${it.ld.slice(0, 4)}-12-31`, asOf);
+      if (worst != null && worst >= p.minMonths) {
+        rules.push({ id: 'listing', name: '上市滿月數', status: 'pass', detail: `${it.ld.slice(0, 4)} 年上市（遠超 ${p.minMonths} 個月）` });
+      } else {
+        warns.push({ id: 'listing', label: '上市年份推定', detail: `僅知 ${it.ld.slice(0, 4)} 年上市，建議確認精準日期` });
+        rules.push({ id: 'listing', name: '上市滿月數', status: 'warn', detail: `僅知 ${it.ld.slice(0, 4)} 年上市，待確認精準日` });
+      }
+    } else {
+      rules.push({ id: 'listing', name: '上市滿月數', status: 'pass', detail: `已上市 ${mos} 個月（${it.ld}）` });
+      if (mos <= 12) tags.push({ label: '新股', cls: 'tag-new' });
+    }
+
+    // 數據品質提示（若僅有單日成交量）
+    if (it.nd === 1 && dvM != null && dvM >= dvMin) {
+      warns.push({ id: 'nd1', label: '僅單日成交', detail: '尚未取得完整 30 日日線，以單日成交額估算' });
+    }
+
+    // ---------- 准出規則（僅對已持倉標的產生 TTL） ----------
+    const exitReasons = [];
+    if (badComp.length) exitReasons.push(badComp[0]);
+    if (it.rs || it.rsUpcoming) exitReasons.push('反向拆股');
+    if (isEtf && dvM != null && dvM < p.etfDvM * 0.6) exitReasons.push(`ETF 均額跌破准出線（$${(p.etfDvM * 0.6).toFixed(1)}M）`);
+    if (px != null && px < p.minPrice * 0.8) exitReasons.push(`股價跌破 $${(p.minPrice * 0.8).toFixed(1)}`);
+
+    // ---------- 第三層：熱門豁免 & 最終判定 ----------
+    let decision = 'admit';
+    let rescued = false;
+    const allSoftRescuable = softFails.length > 0 && softFails.every((f) => f.soft);
+
+    if (held && exitReasons.length > 0) {
+      decision = 'exit';
+    } else if (hardFails.length > 0) {
+      decision = 'reject';
+    } else if (softFails.length > 0) {
+      if (p.hotRescue && isHot && allSoftRescuable && (dvM == null || dvM >= 5)) {
+        decision = 'review';
+        rescued = true;
+        rules.push({
+          id: 'hotRescue', name: '熱門豁免', status: 'hot',
+          detail: `${it.hotList ? '年輕人熱門清單' : `30 日均額 ${fmtDv(it.dv)} ≥ $${p.hotDvM}M`}，軟門檻（${softFails.map((x) => x.label).join('、')}）降為待覆核，不錯殺`
+        });
+      } else {
+        decision = 'reject';
+      }
+    } else if (warns.length > 0) {
+      decision = p.strictWarn ? 'reject' : 'review';
+    }
+
+    // 摘要原因（單行顯示用）
+    let summary = '';
+    if (decision === 'exit') summary = `持倉准出：${exitReasons[0]}`;
+    else if (rescued) summary = `熱門豁免（${softFails.map((x) => x.label).join('、')}）`;
+    else if (decision === 'reject') summary = (hardFails[0] || softFails[0] || warns[0])?.label || '未達標';
+    else if (decision === 'review') summary = warns[0]?.label || '待覆核';
+
+    // 給「只差一條」統計用的全部失敗條目
+    const allFails = [...hardFails, ...softFails];
+
+    return {
+      it, rules, hardFails, softFails, allFails, warns, tags,
+      decision, rescued, isHot, held, summary, exitReasons,
+      sizeUsd: isEtf ? (it.aum ?? null) : (it.mc ?? null),
+      trend30: calcTrend30(it.cl),
+      deduped: false,
+    };
+  }
+
+  function evaluateAll() {
+    const asOf = state.meta?.asOf || new Date().toISOString().slice(0, 10);
+    const list = state.items.map((it) => evalOne(it, state.params, asOf));
+
+    // 多類別股去重：同一 CIK（普通股）保留 30 日均成交額最高者
+    if (state.params.dedupe) {
+      const byCik = new Map();
+      for (const ev of list) {
+        if (ev.it.t !== 'stock' || !ev.it.cik) continue;
+        if (ev.it.st !== 'common' && ev.it.st !== 'adr') continue;
+        const arr = byCik.get(ev.it.cik) || [];
+        arr.push(ev);
+        byCik.set(ev.it.cik, arr);
+      }
+      for (const arr of byCik.values()) {
+        if (arr.length <= 1) continue;
+        arr.sort((a, b) => (b.it.dv || 0) - (a.it.dv || 0));
+        for (let i = 1; i < arr.length; i++) arr[i].deduped = true;
+      }
+    }
+    state.evals = list;
+  }
+
+  // =========================================================================
+  // 5. 篩選、排序與 KPI
+  // =========================================================================
+  function applyFilters() {
+    const f = state.filters;
+    const q = f.q.trim().toLowerCase();
+    const active = state.evals.filter((e) => !e.deduped);
+
+    // KPI（反映目前資產切頁前的全市場）
+    const admit = active.filter((e) => e.decision === 'admit');
+    const review = active.filter((e) => e.decision === 'review');
+    const reject = active.filter((e) => e.decision === 'reject' || e.decision === 'exit');
+    const hotIn = active.filter((e) => e.isHot && (e.decision === 'admit' || e.decision === 'review'));
+    const rescuedCnt = review.filter((e) => e.rescued).length;
+
+    $('#kpi-admit').textContent = admit.length.toLocaleString();
+    $('#kpi-admit-sub').textContent = `股票 ${admit.filter((e) => e.it.t === 'stock').length.toLocaleString()} ／ ETF ${admit.filter((e) => e.it.t === 'etf').length.toLocaleString()}`;
+    $('#kpi-review').textContent = review.length.toLocaleString();
+    $('#kpi-review-sub').textContent = rescuedCnt ? `其中熱門豁免 ${rescuedCnt} 檔` : '臨界預警或待補資料';
+    $('#kpi-hot').textContent = hotIn.length.toLocaleString();
+    $('#kpi-hot-sub').textContent = `共 ${active.filter((e) => e.isHot).length} 檔熱門標的中保留`;
+    $('#kpi-reject').textContent = reject.length.toLocaleString();
+    $('#kpi-reject-sub').textContent = `全市場 ${active.length.toLocaleString()} 檔（去重後）`;
+
+    let out = active;
+    if (f.asset !== 'all') out = out.filter((e) => e.it.t === f.asset);
+    if (f.status === 'pool') out = out.filter((e) => e.decision === 'admit' || e.decision === 'review' || e.decision === 'exit');
+    else if (f.status === 'admit') out = out.filter((e) => e.decision === 'admit');
+    else if (f.status === 'review') out = out.filter((e) => e.decision === 'review');
+    else if (f.status === 'reject') out = out.filter((e) => e.decision === 'reject' || e.decision === 'exit');
+    if (f.hotOnly) out = out.filter((e) => e.isHot);
+    if (f.mineOnly) out = out.filter((e) => e.held);
+    if (q) {
+      out = out.filter((e) =>
+        e.it.s.toLowerCase().includes(q) ||
+        (e.it.n || '').toLowerCase().includes(q) ||
+        (e.it.sec || '').toLowerCase().includes(q) ||
+        (e.it.ind || '').toLowerCase().includes(q) ||
+        (e.it.cat || '').toLowerCase().includes(q)
+      );
+    }
+
+    const sortFns = {
+      dv: (a, b) => (b.it.dv || -1) - (a.it.dv || -1),
+      size: (a, b) => (b.sizeUsd || -1) - (a.sizeUsd || -1),
+      chg: (a, b) => (b.it.chg ?? -999) - (a.it.chg ?? -999),
+      trend: (a, b) => (b.trend30 ?? -999) - (a.trend30 ?? -999),
+      symbol: (a, b) => a.it.s.localeCompare(b.it.s),
+      listing: (a, b) => (b.it.ld || '').localeCompare(a.it.ld || ''),
+    };
+    out = out.slice().sort(sortFns[f.sort] || sortFns.dv);
+    state.filtered = out;
+    const maxPage = Math.max(1, Math.ceil(out.length / f.pageSize));
+    if (f.page > maxPage) f.page = 1;
+  }
+
+  // =========================================================================
+  // 6. 渲染：主清單 + 迷你走勢圖
+  // =========================================================================
+  function sparklineSvg(cl) {
+    if (!cl || cl.length < 2) return '<span class="text-xs text-slate-300 dark:text-slate-700">—</span>';
+    const w = 88, h = 28, pad = 2;
+    const min = Math.min(...cl), max = Math.max(...cl), span = max - min || 1;
+    const pts = cl.map((v, i) => `${(pad + (i / (cl.length - 1)) * (w - pad * 2)).toFixed(1)},${(h - pad - ((v - min) / span) * (h - pad * 2)).toFixed(1)}`).join(' ');
+    const up = cl[cl.length - 1] >= cl[0];
+    const color = up ? '#10b981' : '#f43f5e';
+    const pct = ((cl[cl.length - 1] / cl[0]) - 1) * 100;
+    return `<div class="inline-flex items-center gap-1.5"><svg width="${w}" height="${h}" class="overflow-visible"><polyline fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/></svg><span class="text-[11px] font-medium tabular-nums ${up ? 'up' : 'down'}">${pct >= 0 ? '+' : ''}${pct.toFixed(0)}%</span></div>`;
+  }
+
+  function badgeHtml(decision) {
+    const m = {
+      admit: ['符合准入', 'badge-admit'],
+      review: ['待覆核', 'badge-review'],
+      reject: ['已剔除', 'badge-reject'],
+      exit: ['no buy、可賣出', 'badge-exit'],
+    }[decision] || [decision, 'badge-reject'];
+    return `<span class="badge ${m[1]}">${m[0]}</span>`;
+  }
+
+  function starBtnHtml(sym, held) {
+    return `<button data-star="${esc(sym)}" class="p-1.5 rounded-full hover:bg-slate-200/70 dark:hover:bg-slate-700 ${held ? 'text-amber-500' : 'text-slate-300 dark:text-slate-600'}" title="${held ? '取消持倉標記' : '標記為我的持倉'}"><svg viewBox="0 0 24 24" class="w-4 h-4" fill="${held ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1z"/></svg></button>`;
+  }
+
+  function renderList() {
+    const f = state.filters;
+    const total = state.filtered.length;
+    const maxPage = Math.max(1, Math.ceil(total / f.pageSize));
+    const start = (f.page - 1) * f.pageSize;
+    const slice = state.filtered.slice(start, start + f.pageSize);
+
+    $('#result-count').innerHTML = `顯示 <strong>${total.toLocaleString()}</strong> 檔標的`;
+    $('#page-info').textContent = `第 ${f.page} / ${maxPage} 頁（每頁 ${f.pageSize} 筆）`;
+    $('#pg-prev').disabled = f.page <= 1;
+    $('#pg-next').disabled = f.page >= maxPage;
+    $('#empty').classList.toggle('hidden', total > 0);
+
+    // 同步篩選按鈕樣式
+    $$('[data-preset]').forEach((b) => b.classList.toggle('active', b.dataset.preset === state.preset));
+    $$('[data-asset]').forEach((b) => b.classList.toggle('active', b.dataset.asset === f.asset));
+    $$('[data-status]').forEach((b) => b.classList.toggle('active', b.dataset.status === f.status));
+    $('#chip-hot').classList.toggle('active', f.hotOnly);
+    $('#chip-mine').classList.toggle('active', f.mineOnly);
+    $$('[data-kpi]').forEach((b) => {
+      const k = b.dataset.kpi;
+      const on = (k === 'hot' && f.hotOnly && f.status === 'pool') || (!f.hotOnly && k === f.status);
+      b.classList.toggle('active', on);
+    });
+    const isCustom = Object.keys(PRESETS[state.preset]).some((k) => k !== 'name' && state.params[k] !== PRESETS[state.preset][k]);
+    $('#custom-dot').classList.toggle('hidden', !isCustom);
+
+    // 桌面表格
+    $('#tbody').innerHTML = slice.map((e) => {
+      const it = e.it;
+      const q = state.liveQuotes[it.s];
+      const px = q ? q.px : it.px;
+      const chg = q ? q.chg : it.chg;
+      const inlineTags = [
+        it.t === 'etf' ? '<span class="tag tag-etf">ETF</span>' : (it.st === 'adr' ? '<span class="tag tag-adr">ADR</span>' : ''),
+        e.isHot ? '<span class="tag tag-hot">🔥 熱門</span>' : '',
+        ...e.tags.slice(0, 2).map((t) => `<span class="tag ${t.cls}">${esc(t.label)}</span>`),
+      ].filter(Boolean).join(' ');
+      const ldTxt = it.ld ? ((it.lsrc || '').includes('年份') ? `${it.ld.slice(0, 4)}年` : it.ld) : '—';
+
+      return `<tr class="row" data-open="${esc(it.s)}">
+        <td class="td pr-0">${starBtnHtml(it.s, e.held)}</td>
+        <td class="td">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="font-bold text-slate-900 dark:text-white">${esc(it.s)}</span>
+            ${inlineTags}
+          </div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[260px]">${esc(it.n)} <span class="text-slate-400">· ${esc(it.ex || '—')}</span></div>
+        </td>
+        <td class="td text-right">
+          <div class="font-semibold">${fmtPrice(px)}</div>
+          <div class="text-xs ${(chg ?? 0) >= 0 ? 'up' : 'down'}">${fmtChg(chg)}${q ? ' <span class="text-[10px] text-emerald-500">●</span>' : ''}</div>
+        </td>
+        <td class="td text-center">${sparklineSvg(it.cl)}</td>
+        <td class="td text-right font-medium">${fmtSize(e.sizeUsd)}</td>
+        <td class="td text-right">
+          <div class="font-medium">${fmtDv(it.dv)}</div>
+          ${it.nd === 1 ? '<div class="text-[10px] text-amber-500">單日估算</div>' : ''}
+        </td>
+        <td class="td text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">${esc(ldTxt)}</td>
+        <td class="td">
+          ${badgeHtml(e.decision)}
+          ${e.summary ? `<div class="reason mt-0.5" title="${esc(e.summary)}">${esc(e.summary)}</div>` : ''}
+        </td>
+      </tr>`;
+    }).join('');
+
+    // 手機卡片
+    $('#mobile-list').innerHTML = slice.map((e) => {
+      const it = e.it;
+      const q = state.liveQuotes[it.s];
+      const px = q ? q.px : it.px;
+      const chg = q ? q.chg : it.chg;
+      return `<div class="p-4 row" data-open="${esc(it.s)}">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-bold text-base">${esc(it.s)}</span>
+              ${it.t === 'etf' ? '<span class="tag tag-etf">ETF</span>' : ''}
+              ${e.isHot ? '<span class="tag tag-hot">🔥</span>' : ''}
+              ${badgeHtml(e.decision)}
+            </div>
+            <div class="text-xs text-slate-500 truncate mt-0.5">${esc(it.n)}</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-semibold">${fmtPrice(px)}</div>
+            <div class="text-xs ${(chg ?? 0) >= 0 ? 'up' : 'down'}">${fmtChg(chg)}</div>
+          </div>
+        </div>
+        <div class="flex items-center justify-between text-xs text-slate-500 mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <span>${it.t === 'etf' ? 'AUM' : '市值'} <strong class="text-slate-700 dark:text-slate-200">${fmtSize(e.sizeUsd)}</strong></span>
+          <span>30日均額 <strong class="text-slate-700 dark:text-slate-200">${fmtDv(it.dv)}</strong></span>
+          <span>${e.summary ? esc(e.summary) : (it.ld || '—')}</span>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // =========================================================================
+  // 7. 標的詳情抽屜 + 真實 K 線
+  // =========================================================================
+  async function loadBars() {
+    if (state.barsCache) return state.barsCache;
+    if (!state.barsPromise) {
+      state.barsPromise = fetch('data/bars.json').then((r) => r.ok ? r.json() : { bars: {} }).then((j) => {
+        state.barsCache = j.bars || {};
+        return state.barsCache;
+      }).catch(() => ({}));
+    }
+    return state.barsPromise;
+  }
+
+  function openDrawer(sym) {
+    const e = state.evals.find((x) => x.it.s === sym);
+    if (!e) return;
+    state.drawerSym = sym;
+    const it = e.it;
+    const q = state.liveQuotes[sym];
+
+    $('#d-symbol').textContent = sym;
+    $('#d-badge').innerHTML = badgeHtml(e.decision);
+    $('#d-name').textContent = `${it.n} · ${it.ex || '—'}${it.sec ? ` · ${it.sec}` : ''}${it.cat ? ` · ${it.cat}` : ''}`;
+    $('#d-price').textContent = fmtPrice(q ? q.px : it.px);
+    const chg = q ? q.chg : it.chg;
+    $('#d-chg').textContent = fmtChg(chg);
+    $('#d-chg').className = `text-sm font-semibold tabular-nums ${(chg ?? 0) >= 0 ? 'up' : 'down'}`;
+    $('#d-asof').textContent = q ? '盤中即時價' : `收盤 ${it.asof || state.meta?.asOf || ''}`;
+    $('#d-star').innerHTML = `<svg viewBox="0 0 24 24" class="w-5 h-5 ${e.held ? 'text-amber-500' : ''}" fill="${e.held ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1z"/></svg>`;
+
+    // 結論條
+    const verdictMap = {
+      admit: ['bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200', '全部門檻通過，可直接納入核心交易池。'],
+      review: ['bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200', e.rescued ? `觸發熱門豁免：${e.summary}。無硬性風險，建議人工確認後決定是否放行。` : `待覆核原因：${e.warns.map((w) => w.label).join('、') || '請檢視下方規則'}。`],
+      reject: ['bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200', `未通過原因：${e.allFails.map((x) => `${x.label}（${x.detail}）`).join('；')}`],
+      exit: ['bg-red-600 text-white', `你已標記持有此標的，目前已觸發准出（${e.exitReasons.join('、')}）—— 建議只賣不買（no buy、可賣出）。`],
+    };
+    const [vCls, vTxt] = verdictMap[e.decision] || verdictMap.reject;
+    $('#d-verdict').innerHTML = `<div class="rounded-2xl px-4 py-3 text-sm leading-relaxed ${vCls}">${esc(vTxt)}</div>`;
+
+    // 核心指標
+    $('#d-metrics').innerHTML = [
+      [it.t === 'etf' ? '資產規模 (AUM)' : '總市值', fmtSize(e.sizeUsd)],
+      ['30 日均成交額', fmtDv(it.dv) + (it.nd === 1 ? ' (單日)' : '')],
+      ['30 日均成交量', it.sv != null ? `${(it.sv / 1e4).toFixed(0)}萬股` : '—'],
+      ['上市／成立日', it.ld ? `${it.ld}` : '未知'],
+      ['上市日來源', it.lsrc || '—'],
+      ['30 日漲跌幅', e.trend30 != null ? fmtChg(e.trend30) : '—'],
+    ].map(([k, v]) => `<div class="metric"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join('');
+
+    // 逐條規則
+    const icoMap = { pass: ['✓', 'ico-pass'], fail: ['✕', 'ico-fail'], warn: ['!', 'ico-warn'], info: ['i', 'ico-info'], hot: ['🔥', 'ico-hot'] };
+    $('#d-rules').innerHTML = e.rules.map((r) => {
+      const [symIco, cls] = icoMap[r.status] || icoMap.info;
+      return `<div class="rule-row"><span class="rule-ico ${cls}">${symIco}</span><div class="min-w-0 flex-1"><div class="font-semibold">${esc(r.name)}${r.hard ? ' <span class="text-[10px] text-rose-500 font-normal">硬性</span>' : ''}</div><div class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">${esc(r.detail)}</div></div></div>`;
+    }).join('');
+
+    // 外部連結
+    const ySym = sym.replace(/\./g, '-');
+    const links = [
+      [`https://finance.yahoo.com/quote/${encodeURIComponent(ySym)}`, 'Yahoo Finance ↗'],
+      [`https://www.nasdaq.com/market-activity/${it.t === 'etf' ? 'funds-and-etfs' : 'stocks'}/${encodeURIComponent(sym.toLowerCase())}`, 'Nasdaq ↗'],
+      it.cik ? [`https://www.sec.gov/edgar/browse/?CIK=${it.cik}`, 'SEC EDGAR ↗'] : null,
+      [`https://stockanalysis.com/${it.t === 'etf' ? 'etf' : 'stocks'}/${encodeURIComponent(sym.toLowerCase())}/`, 'StockAnalysis ↗'],
+    ].filter(Boolean);
+    $('#d-links').innerHTML = links.map(([u, t]) => `<a href="${u}" target="_blank" rel="noopener" class="btn-ghost text-xs">${t}</a>`).join('');
+
+    $('#d-note').value = state.notes[sym] || '';
+
+    // 打開抽屜
+    $('#drawer-backdrop').classList.remove('hidden');
+    $('#drawer').classList.remove('translate-x-full');
+
+    // 載入真實 30 日 K 線
+    $('#d-chart').innerHTML = '<div class="h-full grid place-items-center text-xs text-slate-400">載入真實 K 線中…</div>';
+    $('#d-readout').textContent = '';
+    loadBars().then((all) => {
+      if (state.drawerSym !== sym) return;
+      const bars = all[sym];
+      if (!bars || bars.length < 2) {
+        $('#d-chart').innerHTML = '<div class="h-full grid place-items-center text-xs text-slate-400">此標的未納入 30 日日線（屬預篩門檻以下）</div>';
+        return;
+      }
+      renderCandleChart(bars);
+    });
+  }
+
+  function closeDrawer() {
+    state.drawerSym = null;
+    $('#drawer-backdrop').classList.add('hidden');
+    $('#drawer').classList.add('translate-x-full');
+  }
+
+  function renderCandleChart(bars) {
+    const wrap = $('#d-chart');
+    wrap.innerHTML = '<canvas class="w-full h-full block"></canvas>';
+    const canvas = wrap.firstChild;
+    const readout = $('#d-readout');
+
+    const draw = (hi = -1) => {
+      const dpr = devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width) return;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      const W = rect.width, H = rect.height;
+      const dark = document.documentElement.classList.contains('dark');
+      const padL = 8, padR = 46, padT = 10, padB = 18;
+      const chartH = (H - padT - padB) * 0.72;
+      const volTop = padT + chartH + 8;
+      const volH = H - padB - volTop;
+      const plotW = W - padL - padR;
+
+      const lo = Math.min(...bars.map((b) => b[3]));
+      const hiP = Math.max(...bars.map((b) => b[2]));
+      const span = hiP - lo || 1;
+      const maxV = Math.max(...bars.map((b) => b[5])) || 1;
+      const yOf = (v) => padT + ((hiP - v) / span) * chartH;
+
+      // 格線
+      ctx.strokeStyle = dark ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.06)';
+      ctx.fillStyle = dark ? '#94a3b8' : '#64748b';
+      ctx.font = '10px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      for (let i = 0; i <= 3; i++) {
+        const y = padT + (chartH * i) / 3;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        const val = hiP - (span * i) / 3;
+        ctx.fillText(val >= 100 ? val.toFixed(0) : val.toFixed(2), W - padR + 4, y + 3);
+      }
+
+      const step = plotW / bars.length;
+      const bw = Math.max(3, Math.min(12, step * 0.62));
+      bars.forEach((b, i) => {
+        const [d, o, h, l, c, v] = b;
+        const cx = padL + step * (i + 0.5);
+        const up = c >= o;
+        const col = up ? '#10b981' : '#f43f5e';
+        if (i === hi) {
+          ctx.fillStyle = dark ? 'rgba(148,163,184,0.12)' : 'rgba(26,115,232,0.07)';
+          ctx.fillRect(cx - step / 2, padT, step, H - padT - padB);
+        }
+        // 影線
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(cx, yOf(h)); ctx.lineTo(cx, yOf(l)); ctx.stroke();
+        // 實體
+        const y1 = yOf(Math.max(o, c)), y2 = yOf(Math.min(o, c));
+        ctx.fillStyle = col;
+        ctx.fillRect(cx - bw / 2, y1, bw, Math.max(1.5, y2 - y1));
+        // 成交量
+        const vh = (v / maxV) * volH;
+        ctx.fillStyle = up ? 'rgba(16,185,129,0.35)' : 'rgba(244,63,94,0.35)';
+        ctx.fillRect(cx - bw / 2, volTop + volH - vh, bw, vh);
+        // X 軸日期
+        if (i === 0 || i === Math.floor(bars.length / 2) || i === bars.length - 1) {
+          ctx.fillStyle = dark ? '#94a3b8' : '#64748b';
+          ctx.textAlign = i === 0 ? 'left' : (i === bars.length - 1 ? 'right' : 'center');
+          ctx.fillText(d, cx, H - 3);
+        }
+      });
+
+      const show = bars[hi >= 0 ? hi : bars.length - 1];
+      readout.textContent = `${show[0]}  O:${show[1]} H:${show[2]} L:${show[3]} C:${show[4]}  量:${(show[5] / 1e4).toFixed(0)}萬`;
+    };
+    draw(-1);
+    const onMove = (x) => {
+      const r = canvas.getBoundingClientRect();
+      const idx = Math.floor(((x - r.left - 8) / (r.width - 54)) * bars.length);
+      draw(idx >= 0 && idx < bars.length ? idx : -1);
+    };
+    canvas.onmousemove = (ev) => onMove(ev.clientX);
+    canvas.ontouchmove = (ev) => ev.touches[0] && onMove(ev.touches[0].clientX);
+    canvas.onmouseleave = () => draw(-1);
+  }
+
+  // =========================================================================
+  // 8. 調整門檻側欄
+  // =========================================================================
+  const PARAM_SPEC = [
+    { group: '股票門檻', items: [
+      { k: 'minMcapB', label: '市值下限', unit: '億美元', min: 0, max: 5000, step: 5 },
+      { k: 'stockDvM', label: '30 日均成交額', unit: '百萬美元', min: 0, max: 500, step: 5 },
+      { k: 'minPrice', label: '收盤價下限', unit: '美元', min: 0, max: 100, step: 1 },
+      { k: 'stockSvW', label: '30 日均成交量', unit: '萬股（0=不限）', min: 0, max: 500, step: 10 },
+    ]},
+    { group: 'ETF 門檻', items: [
+      { k: 'etfAumB', label: 'ETF 資產規模 (AUM)', unit: '億美元', min: 0, max: 500, step: 1 },
+      { k: 'etfDvM', label: 'ETF 30 日均成交額', unit: '百萬美元', min: 0, max: 200, step: 5 },
+    ]},
+    { group: '熱門豁免與共用規則', items: [
+      { k: 'hotRescue', label: '啟用熱門豁免（不錯殺熱門股）', type: 'bool', hint: '熱門股只差市值／股價／上市月數時，降為待覆核而非剔除。' },
+      { k: 'hotDvM', label: '高成交自動視為熱門', unit: '百萬美元/日', min: 20, max: 1000, step: 10 },
+      { k: 'minMonths', label: '上市滿月數', unit: '個月', min: 0, max: 36, step: 1 },
+      { k: 'warnBandPct', label: '臨界預警帶', unit: '%', min: 0, max: 20, step: 1 },
+      { k: 'allowHyEtf', label: '允許高收益債 ETF', type: 'bool' },
+      { k: 'dedupe', label: '同公司多類別股自動去重', type: 'bool', hint: '例如 GOOGL / GOOG、BRK.B / BRK.A 只保留成交額較高者。' },
+      { k: 'strictWarn', label: '嚴格模式（預警帶視為不通過）', type: 'bool' },
+    ]},
+  ];
+
+  function renderParamForm() {
+    $('#param-form').innerHTML = PARAM_SPEC.map((g) => `
+      <div class="space-y-3">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400">${g.group}</div>
+        ${g.items.map((it) => it.type === 'bool' ? `
+          <div class="flex items-start justify-between gap-3">
+            <div><div class="font-medium">${it.label}</div>${it.hint ? `<div class="text-xs text-slate-500 mt-0.5">${it.hint}</div>` : ''}</div>
+            <button type="button" data-toggle="${it.k}" class="switch ${state.params[it.k] ? 'on' : ''}" role="switch" aria-checked="${Boolean(state.params[it.k])}"></button>
+          </div>` : `
+          <div class="field">
+            <label for="p-${it.k}"><span>${it.label}</span><span class="text-xs text-slate-500">${it.unit}</span></label>
+            <input id="p-${it.k}" data-param="${it.k}" type="number" min="${it.min}" max="${it.max}" step="${it.step}" value="${state.params[it.k]}" class="input py-1.5" />
+          </div>`).join('')}
+      </div>`).join('');
+  }
+
+  function openSheet() {
+    renderParamForm();
+    $('#sheet-backdrop').classList.remove('hidden');
+    $('#sheet').classList.remove('translate-x-full');
+  }
+  function closeSheet() {
+    $('#sheet-backdrop').classList.add('hidden');
+    $('#sheet').classList.add('translate-x-full');
+  }
+
+  // =========================================================================
+  // 9. 排除分析、規則表、數據來源頁
+  // =========================================================================
+  function renderExclusions() {
+    const active = state.evals.filter((e) => !e.deduped);
+    const build = (asset, chartId, tableId, totalId) => {
+      const rej = active.filter((e) => e.it.t === asset && (e.decision === 'reject' || e.decision === 'exit'));
+      $(totalId).textContent = `共 ${rej.length.toLocaleString()} 檔被剔除`;
+      const stat = new Map();
+      for (const e of rej) {
+        const seen = new Set();
+        for (const f of e.allFails) {
+          if (seen.has(f.label)) continue;
+          seen.add(f.label);
+          const cur = stat.get(f.label) || { label: f.label, hits: 0, sole: 0, samples: [] };
+          cur.hits++;
+          if (e.allFails.length === 1) cur.sole++;
+          if (cur.samples.length < 4) cur.samples.push(e.it.s);
+          stat.set(f.label, cur);
+        }
+      }
+      const rows = [...stat.values()].sort((a, b) => b.hits - a.hits).slice(0, 8);
+      $(tableId).innerHTML = `<table class="w-full text-xs"><thead><tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500"><th class="py-2 text-left">排除原因</th><th class="py-2 text-right">命中</th><th class="py-2 text-right">只差這條</th><th class="py-2 pl-3 text-left">代表標的</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${rows.map((r) => `<tr><td class="py-2 font-medium">${esc(r.label)}</td><td class="py-2 text-right">${r.hits.toLocaleString()}</td><td class="py-2 text-right font-semibold text-amber-600 dark:text-amber-400">${r.sole.toLocaleString()}</td><td class="py-2 pl-3">${r.samples.map((s) => `<button data-open="${esc(s)}" class="text-brand hover:underline mr-1.5">${esc(s)}</button>`).join('')}</td></tr>`).join('')}</tbody></table>`;
+
+      if (typeof Chart !== 'undefined') {
+        if (state.charts[chartId]) state.charts[chartId].destroy();
+        const dark = document.documentElement.classList.contains('dark');
+        state.charts[chartId] = new Chart($(chartId), {
+          type: 'bar',
+          data: {
+            labels: rows.map((r) => r.label),
+            datasets: [
+              { label: '命中總數', data: rows.map((r) => r.hits), backgroundColor: asset === 'stock' ? '#1a73e8' : '#7c4dff', borderRadius: 6 },
+              { label: '只差這條', data: rows.map((r) => r.sole), backgroundColor: '#f59e0b', borderRadius: 6 },
+            ],
+          },
+          options: {
+            indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: dark ? '#cbd5e1' : '#334155', font: { size: 11 } } } },
+            scales: {
+              x: { ticks: { color: dark ? '#94a3b8' : '#64748b' }, grid: { color: dark ? 'rgba(148,163,184,0.1)' : 'rgba(15,23,42,0.06)' } },
+              y: { ticks: { color: dark ? '#cbd5e1' : '#334155', font: { size: 11 } }, grid: { display: false } },
+            },
+          },
+        });
+      }
+    };
+    build('stock', '#chart-excl-stock', '#excl-stock-table', '#excl-stock-total');
+    build('etf', '#chart-excl-etf', '#excl-etf-table', '#excl-etf-total');
+
+    // 只差一條就能入池的高成交股
+    const near = active
+      .filter((e) => e.decision === 'reject' && e.allFails.length === 1 && !e.hardFails.length && (e.it.dv || 0) >= 5e6)
+      .sort((a, b) => (b.it.dv || 0) - (a.it.dv || 0))
+      .slice(0, 20);
+    $('#near-miss').innerHTML = near.length
+      ? near.map((e) => `<button data-open="${esc(e.it.s)}" class="chip hover:border-brand"><strong>${esc(e.it.s)}</strong> · ${esc(e.allFails[0].label)} · ${fmtDv(e.it.dv)}</button>`).join('')
+      : '<span class="text-xs text-slate-400">目前沒有符合的標的</span>';
+  }
+
+  function renderRulesAndSources() {
+    const g = PRESETS.growth, c = PRESETS.conservative;
+    const rows = [
+      ['個股市值', `≥ ${g.minMcapB} 億美元`, `≥ ${c.minMcapB} 億美元`],
+      ['個股 30 日均成交額', `≥ ${g.stockDvM} 百萬美元`, `≥ ${c.stockDvM} 百萬美元`],
+      ['個股 30 日均成交量', '不限制', `≥ ${c.stockSvW} 萬股`],
+      ['收盤價', `≥ $${g.minPrice}`, `≥ $${c.minPrice}`],
+      ['上市滿月數', `≥ ${g.minMonths} 個月`, `≥ ${c.minMonths} 個月`],
+      ['ETF 資產規模 / 均額', `≥ ${g.etfAumB} 億 / ≥ ${g.etfDvM}M`, `≥ ${c.etfAumB} 億 / ≥ ${c.etfDvM}M`],
+      ['高成交熱門豁免線', `≥ $${g.hotDvM}M / 日`, `≥ $${c.hotDvM}M / 日`],
+      ['高收益債 ETF', '允許', '排除'],
+    ];
+    $('#preset-table').innerHTML = `<thead><tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 text-left"><th class="py-2">項目</th><th class="py-2 text-emerald-700 dark:text-emerald-400">NCB 成長版（預設）</th><th class="py-2">藍籌保守版</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${rows.map((r) => `<tr><td class="py-2.5 font-medium">${r[0]}</td><td class="py-2.5 font-semibold text-emerald-700 dark:text-emerald-400">${r[1]}</td><td class="py-2.5">${r[2]}</td></tr>`).join('')}</tbody>`;
+
+    const m = state.meta;
+    if (!m) return;
+    $('#src-stamp').innerHTML = `<div class="font-semibold">資料日期：${esc(m.asOf)}</div><div class="text-xs text-slate-400">更新於 ${new Date(m.generatedAt).toLocaleString('zh-Hant')}</div>`;
+    $('#src-counts').innerHTML = [
+      ['全市場名冊', m.counts.total.toLocaleString()],
+      ['股票', m.counts.stocks.toLocaleString()],
+      ['ETF', m.counts.etfs.toLocaleString()],
+      ['含 30 日真實行情', m.counts.withBars.toLocaleString()],
+      ['已掃描 SEC 8-K', m.counts.secChecked.toLocaleString()],
+    ].map(([k, v]) => `<div class="metric"><div class="k">${k}</div><div class="v text-lg">${v}</div></div>`).join('');
+    $('#src-table').innerHTML = `<thead><tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 text-left"><th class="py-2">來源</th><th class="py-2">提供欄位</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${(m.sources || []).map((s) => `<tr><td class="py-2.5 font-medium"><a href="${esc(s.url)}" target="_blank" rel="noopener" class="text-brand hover:underline">${esc(s.name)} ↗</a></td><td class="py-2.5 text-slate-600 dark:text-slate-400">${esc(s.use)}</td></tr>`).join('')}</tbody>`;
+  }
+
+  // =========================================================================
+  // 10. 盤中即時報價（騰訊免費 JSONP，免 Key，只覆蓋目前頁面顯示價）
+  // =========================================================================
+  function fetchTencentQuotes(symbols) {
+    return new Promise((resolve) => {
+      const codes = symbols.map((s) => 'us' + s.replace(/\./g, '.'));
+      const sc = document.createElement('script');
+      sc.charset = 'gbk';
+      sc.async = true;
+      const timer = setTimeout(() => { sc.remove(); resolve({}); }, 6000);
+      sc.onload = () => {
+        clearTimeout(timer);
+        const out = {};
+        symbols.forEach((sym, i) => {
+          const vn = 'v_' + codes[i];
+          const raw = window[vn];
+          if (typeof raw === 'string' && raw.includes('~')) {
+            const f = raw.split('~');
+            const px = Number(f[3]), chg = Number(f[32]);
+            if (px > 0) out[sym] = { px, chg: isFinite(chg) ? chg : null };
+          }
+          try { delete window[vn]; } catch { window[vn] = undefined; }
+        });
+        sc.remove();
+        resolve(out);
+      };
+      sc.onerror = () => { clearTimeout(timer); sc.remove(); resolve({}); };
+      sc.src = `https://qt.gtimg.cn/q=${encodeURIComponent(codes.join(','))}&_=${Date.now()}`;
+      document.head.appendChild(sc);
+    });
+  }
+
+  async function refreshLivePage() {
+    const start = (state.filters.page - 1) * state.filters.pageSize;
+    const syms = state.filtered.slice(start, start + state.filters.pageSize).map((e) => e.it.s);
+    if (!syms.length) return;
+    toast(`正在刷新本頁 ${syms.length} 檔盤中報價…`);
+    const q = await fetchTencentQuotes(syms);
+    const n = Object.keys(q).length;
+    if (n) {
+      Object.assign(state.liveQuotes, q);
+      renderList();
+      toast(`已更新 ${n} 檔盤中即時價`, 'ok');
+    } else {
+      toast('盤中介面暫時無回應，保留收盤價', 'warn');
+    }
+  }
+
+  // =========================================================================
+  // 11. 匯出 Excel & 複製代號
+  // =========================================================================
+  function exportExcel() {
+    if (typeof XLSX === 'undefined') return toast('Excel 套件尚未載入完成，請稍候再試', 'warn');
+    const active = state.evals.filter((e) => !e.deduped);
+    const toRow = (e) => ({
+      '代號': e.it.s,
+      '名稱': e.it.n,
+      '類型': e.it.t === 'etf' ? 'ETF' : (e.it.st === 'adr' ? 'ADR' : '普通股'),
+      '交易所': e.it.ex || '',
+      '收盤價(USD)': e.it.px ?? '',
+      '當日漲跌(%)': e.it.chg ?? '',
+      '市值/AUM(億美元)': e.sizeUsd != null ? Number((e.sizeUsd / 1e8).toFixed(2)) : '',
+      '30日均成交額(百萬美元)': e.it.dv != null ? Number((e.it.dv / 1e6).toFixed(2)) : '',
+      '上市/成立日': e.it.ld || '',
+      '上市日來源': e.it.lsrc || '',
+      '熱門標的': e.isHot ? '是' : '',
+      '判定': { admit: '符合准入', review: '待覆核', reject: '已剔除', exit: 'no buy、可賣出' }[e.decision],
+      '原因說明': e.summary || '',
+      '我的持倉': e.held ? '是' : '',
+      '我的備註': state.notes[e.it.s] || '',
+    });
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(active.filter((e) => e.decision === 'admit' && e.it.t === 'stock').map(toRow)), '符合准入_股票');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(active.filter((e) => e.decision === 'admit' && e.it.t === 'etf').map(toRow)), '符合准入_ETF');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(active.filter((e) => e.decision === 'review').map(toRow)), '待覆核');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(active.filter((e) => e.decision === 'reject' || e.decision === 'exit').map(toRow)), '已剔除與准出');
+    XLSX.writeFile(wb, `NCB美股核心交易池_${state.meta?.asOf || 'export'}.xlsx`);
+    toast('已匯出 Excel（4 張工作表）', 'ok');
+  }
+
+  function copySymbols() {
+    const txt = state.filtered.map((e) => e.it.s).join(', ');
+    if (!txt) return toast('目前清單為空', 'warn');
+    navigator.clipboard.writeText(txt).then(
+      () => toast(`已複製 ${state.filtered.length} 個代號`, 'ok'),
+      () => toast('無法存取剪貼簿', 'err')
+    );
+  }
+
+  // =========================================================================
+  // 12. 導覽與事件綁定
+  // =========================================================================
+  function switchNav(nav) {
+    state.nav = nav;
+    ['list', 'excl', 'rules', 'sources'].forEach((v) => $(`#view-${v}`).classList.toggle('hidden', v !== nav));
+    $$('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === nav));
+    if (nav === 'excl') renderExclusions();
+  }
+
+  function recompute() {
+    evaluateAll();
+    applyFilters();
+    renderList();
+    if (state.nav === 'excl') renderExclusions();
+    if (state.drawerSym) openDrawer(state.drawerSym);
+  }
+
+  function bindEvents() {
+    $$('.nav-btn').forEach((b) => b.addEventListener('click', () => switchNav(b.dataset.nav)));
+    $('#btn-theme').addEventListener('click', () => {
+      const dark = document.documentElement.classList.toggle('dark');
+      try { localStorage.setItem('ncb_theme', dark ? 'dark' : 'light'); } catch {}
+      if (state.nav === 'excl') renderExclusions();
+    });
+    $('#btn-export').addEventListener('click', exportExcel);
+    $('#btn-copy').addEventListener('click', copySymbols);
+    $('#btn-live').addEventListener('click', refreshLivePage);
+
+    let searchTimer;
+    $('#search').addEventListener('input', (e) => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => { state.filters.q = e.target.value; state.filters.page = 1; applyFilters(); renderList(); }, 120);
+    });
+    $('#sort').addEventListener('change', (e) => { state.filters.sort = e.target.value; state.filters.page = 1; applyFilters(); renderList(); });
+
+    $$('[data-preset]').forEach((b) => b.addEventListener('click', () => {
+      state.preset = b.dataset.preset;
+      state.params = { ...PRESETS[state.preset] };
+      saveLocal();
+      recompute();
+      toast(`已切換至「${PRESETS[state.preset].name}」`);
+    }));
+    $$('[data-asset]').forEach((b) => b.addEventListener('click', () => {
+      state.filters.asset = b.dataset.asset; state.filters.page = 1; applyFilters(); renderList();
+    }));
+    $$('[data-status]').forEach((b) => b.addEventListener('click', () => {
+      state.filters.status = b.dataset.status; state.filters.hotOnly = false; state.filters.page = 1; applyFilters(); renderList();
+    }));
+    $('#chip-hot').addEventListener('click', () => {
+      state.filters.hotOnly = !state.filters.hotOnly; state.filters.page = 1; applyFilters(); renderList();
+    });
+    $('#chip-mine').addEventListener('click', () => {
+      state.filters.mineOnly = !state.filters.mineOnly; state.filters.page = 1; applyFilters(); renderList();
+    });
+    $$('[data-kpi]').forEach((b) => b.addEventListener('click', () => {
+      const k = b.dataset.kpi;
+      if (k === 'hot') { state.filters.status = 'pool'; state.filters.hotOnly = true; }
+      else { state.filters.status = k; state.filters.hotOnly = false; }
+      state.filters.page = 1; applyFilters(); renderList();
+    }));
+    $('#btn-empty-reset').addEventListener('click', () => {
+      state.filters = { ...state.filters, q: '', asset: 'all', status: 'pool', hotOnly: false, mineOnly: false, page: 1 };
+      $('#search').value = '';
+      applyFilters(); renderList();
+    });
+
+    $('#pg-prev').addEventListener('click', () => { if (state.filters.page > 1) { state.filters.page--; renderList(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+    $('#pg-next').addEventListener('click', () => { state.filters.page++; renderList(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+
+    // 點擊表格列 / 星號 / 排除頁代表標的
+    document.addEventListener('click', (ev) => {
+      const star = ev.target.closest('[data-star]');
+      if (star) {
+        ev.stopPropagation();
+        toggleHolding(star.dataset.star);
+        return;
+      }
+      const open = ev.target.closest('[data-open]');
+      if (open) openDrawer(open.dataset.open);
+    });
+
+    // 抽屜
+    $('#drawer-backdrop').addEventListener('click', closeDrawer);
+    $$('[data-close-drawer]').forEach((b) => b.addEventListener('click', closeDrawer));
+    $('#d-star').addEventListener('click', () => state.drawerSym && toggleHolding(state.drawerSym));
+    $('#d-note').addEventListener('input', (e) => {
+      if (!state.drawerSym) return;
+      const v = e.target.value.trim();
+      if (v) state.notes[state.drawerSym] = v; else delete state.notes[state.drawerSym];
+      saveLocal();
+    });
+
+    // 調整門檻側欄
+    $('#btn-params').addEventListener('click', openSheet);
+    $('#sheet-backdrop').addEventListener('click', closeSheet);
+    $$('[data-close-sheet]').forEach((b) => b.addEventListener('click', closeSheet));
+    $('#btn-reset-params').addEventListener('click', () => {
+      state.params = { ...PRESETS[state.preset] };
+      saveLocal(); renderParamForm(); recompute(); toast('已恢復方案預設值');
+    });
+    $('#param-form').addEventListener('input', (e) => {
+      const k = e.target.dataset.param;
+      if (!k) return;
+      const v = Number(e.target.value);
+      if (!isNaN(v) && v >= 0) { state.params[k] = v; saveLocal(); recompute(); }
+    });
+    $('#param-form').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-toggle]');
+      if (!btn) return;
+      const k = btn.dataset.toggle;
+      state.params[k] = !state.params[k];
+      btn.classList.toggle('on', state.params[k]);
+      btn.setAttribute('aria-checked', String(state.params[k]));
+      saveLocal(); recompute();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { closeDrawer(); closeSheet(); }
+      if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+        e.preventDefault(); $('#search').focus();
+      }
+    });
+  }
+
+  function toggleHolding(sym) {
+    if (state.holdings.has(sym)) { state.holdings.delete(sym); toast(`已取消持倉標記：${sym}`); }
+    else { state.holdings.add(sym); toast(`已標記為我的持倉：${sym}`, 'ok'); }
+    saveLocal();
+    recompute();
+  }
+
+  // =========================================================================
+  // 13. 啟動
+  // =========================================================================
+  async function init() {
+    loadLocal();
+    bindEvents();
+    try {
+      const resp = await fetch('data/universe.json');
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const json = await resp.json();
+      state.meta = json.meta;
+      state.items = json.items || [];
+      $('#data-stamp').textContent = `全市場 ${state.items.length.toLocaleString()} 檔 · 資料日 ${state.meta.asOf}（每日自動更新）`;
+      evaluateAll();
+      applyFilters();
+      renderRulesAndSources();
+      $('#view-loading').classList.add('hidden');
+      switchNav('list');
+      renderList();
+    } catch (err) {
+      $('#view-loading').innerHTML = `<p class="text-rose-600 font-medium">數據載入失敗（${esc(err.message)}）</p><p class="text-xs text-slate-500 mt-2">請確認已透過 HTTP 伺服器或 GitHub Pages 開啟本站，且 data/universe.json 已生成。</p>`;
+    }
+  }
+
+  init();
+})();

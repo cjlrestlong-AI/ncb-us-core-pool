@@ -1,0 +1,18 @@
+{
+  "_說明": "年輕投資人熱門股／ETF 清單。名單內標的若只差「市值／股價／上市月數／均量」等軟性門檻，會降為「待覆核（熱門豁免）」而不直接剔除；OTC、SPAC、PTP、權證、反向拆股、退市預警、槓桿反向 ETF 仍會硬性剔除。可直接編輯此檔，下一次自動更新即生效。",
+  "stocks": [
+    "NVDA", "TSLA", "AAPL", "MSFT", "AMZN", "META", "GOOGL", "NFLX", "AMD", "AVGO", "TSM", "ARM", "SMCI", "MU", "INTC",
+    "PLTR", "HOOD", "SOFI", "COIN", "MSTR", "AFRM", "UPST", "PYPL", "XYZ", "NU", "CRCL", "BMNR", "SBET", "GLXY",
+    "RKLB", "ASTS", "LUNR", "ACHR", "JOBY", "RDW", "PL", "FLY",
+    "IONQ", "RGTI", "QBTS", "QUBT", "SOUN", "BBAI", "AI", "PATH", "TEM", "NBIS", "CRWV", "APP", "SNOW", "NET", "CRWD", "DDOG", "MDB", "SHOP", "SE",
+    "OKLO", "SMR", "NNE", "CEG", "VST", "CCJ", "LEU",
+    "HIMS", "CELH", "DUOL", "RDDT", "RBLX", "U", "DKNG", "CVNA", "UBER", "ABNB", "SNAP", "PINS", "SPOT", "TTD", "ROKU",
+    "GME", "AMC", "OPEN", "SERV", "RIVN", "LCID", "NIO", "XPEV", "LI", "BABA", "PDD", "JD", "BIDU", "FUTU", "TME",
+    "MARA", "RIOT", "CLSK", "CIFR", "IREN", "WULF", "HUT", "CORZ", "BTDR",
+    "LLY", "NVO", "VKTX", "CAVA", "ONON", "DECK", "LULU", "NKE", "SBUX", "CMG", "COST", "WMT", "DIS"
+  ],
+  "etfs": [
+    "SPY", "QQQ", "VOO", "IVV", "VTI", "IWM", "DIA", "SMH", "SOXX", "XLK", "ARKK", "ARKW", "IBIT", "FBTC", "ETHA", "BITB",
+    "GLD", "IAU", "SLV", "TLT", "SGOV", "SCHD", "JEPI", "JEPQ", "VGT", "KWEB", "FXI", "URA", "TAN", "XLE", "XLF", "XBI", "IGV", "CIBR", "BOTZ", "QTUM", "UFO", "ITA"
+  ]
+}

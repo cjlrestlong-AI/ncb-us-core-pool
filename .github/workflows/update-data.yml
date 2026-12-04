@@ -1,0 +1,46 @@
+name: Daily Market Data Update
+
+on:
+  schedule:
+    # 週二至週六 UTC 01:30（美東時間週一至週五 20:30 / 夏令 21:30，美股收盤並完成盤後結算後）
+    - cron: '30 1 * * 2-6'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-market-data
+  cancel-in-progress: false
+
+jobs:
+  build-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch US market data (Nasdaq + SEC + StockAnalysis)
+        env:
+          MAX_RUNTIME_SEC: '2800'
+          SEC_USER_AGENT: 'NCBResearch research@ncbpool.org'
+        run: python3 scripts/build_data.py
+
+      - name: Commit and push updated data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then
+            echo "No data changes to commit."
+            exit 0
+          fi
+          ASOF=$(python3 -c "import json; print(json.load(open('data/universe.json'))['meta']['asOf'])")
+          git commit -m "data: update market universe (${ASOF})"
+          git push

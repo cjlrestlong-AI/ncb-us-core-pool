@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NCB 美股核心交易池篩選器</title>
+  <meta name="description" content="NCB 美股核心交易池篩選器：每日自動更新 NYSE / NASDAQ 全量真實行情，排除複雜公司行動，保留熱門成長股。" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%231a73e8'/><path d='M22 68 L42 46 L56 58 L78 32' stroke='white' stroke-width='9' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: {
+        fontFamily: { sans: ['Inter', 'Noto Sans TC', 'system-ui', 'sans-serif'] },
+        colors: { brand: { DEFAULT: '#1a73e8', dark: '#1557b0', soft: '#e8f0fe', violet: '#7c4dff' } }
+      } }
+    };
+    try { if (localStorage.getItem('ncb_theme') === 'dark' || (!localStorage.getItem('ncb_theme') && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark'); } catch (e) {}
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col antialiased">
+
+  <div id="toast-box" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[70] flex flex-col items-center gap-2 pointer-events-none"></div>
+
+  <!-- ============ Header ============ -->
+  <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-[1400px] mx-auto px-4 sm:px-6 h-16 flex items-center gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand to-brand-violet grid place-items-center text-white shadow-sm shrink-0">
+          <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16l5-5 3.5 3L20 7"/><path d="M14 7h6v6"/></svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-[15px] sm:text-base font-bold tracking-tight truncate">NCB 美股核心交易池</h1>
+          <p id="data-stamp" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">載入數據中…</p>
+        </div>
+      </div>
+
+      <nav class="hidden md:flex items-center gap-1 mx-auto bg-slate-100 dark:bg-slate-800 p-1 rounded-full" aria-label="主選單">
+        <button data-nav="list" class="nav-btn">交易清單</button>
+        <button data-nav="excl" class="nav-btn">排除分析</button>
+        <button data-nav="rules" class="nav-btn">篩選規則</button>
+        <button data-nav="sources" class="nav-btn">數據來源</button>
+      </nav>
+
+      <div class="ml-auto md:ml-0 flex items-center gap-1.5 shrink-0">
+        <button id="btn-export" class="btn-primary" title="匯出 Excel">
+          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+          <span class="hidden sm:inline">匯出 Excel</span>
+        </button>
+        <button id="btn-theme" class="btn-icon" aria-label="切換深淺色">
+          <svg viewBox="0 0 24 24" class="w-[18px] h-[18px] dark:hidden" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+          <svg viewBox="0 0 24 24" class="w-[18px] h-[18px] hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+      </div>
+    </div>
+    <nav class="md:hidden flex items-center gap-1 px-3 pb-2 overflow-x-auto" aria-label="主選單（行動版）">
+      <button data-nav="list" class="nav-btn">交易清單</button>
+      <button data-nav="excl" class="nav-btn">排除分析</button>
+      <button data-nav="rules" class="nav-btn">篩選規則</button>
+      <button data-nav="sources" class="nav-btn">數據來源</button>
+    </nav>
+  </header>
+
+  <main class="flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-6 py-5 sm:py-6">
+
+    <!-- Loading -->
+    <section id="view-loading" class="py-24 text-center">
+      <div class="inline-block w-10 h-10 rounded-full border-4 border-brand/20 border-t-brand animate-spin"></div>
+      <p class="mt-4 text-sm text-slate-500">正在載入最新全市場數據…</p>
+    </section>
+
+    <!-- ============ VIEW: 交易清單 ============ -->
+    <section id="view-list" class="hidden space-y-5">
+
+      <!-- KPI cards (clickable filters) -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <button data-kpi="admit" class="kpi-card group">
+          <div class="kpi-label text-emerald-700 dark:text-emerald-400"><span class="dot bg-emerald-500"></span>符合准入</div>
+          <div id="kpi-admit" class="kpi-value text-emerald-600 dark:text-emerald-400">–</div>
+          <div id="kpi-admit-sub" class="kpi-sub">股票 – ／ ETF –</div>
+        </button>
+        <button data-kpi="review" class="kpi-card group">
+          <div class="kpi-label text-amber-700 dark:text-amber-400"><span class="dot bg-amber-500"></span>待覆核</div>
+          <div id="kpi-review" class="kpi-value text-amber-600 dark:text-amber-400">–</div>
+          <div id="kpi-review-sub" class="kpi-sub">含熱門豁免 –</div>
+        </button>
+        <button data-kpi="hot" class="kpi-card group">
+          <div class="kpi-label text-orange-700 dark:text-orange-400"><span class="dot bg-orange-500"></span>熱門股入池</div>
+          <div id="kpi-hot" class="kpi-value text-orange-600 dark:text-orange-400">–</div>
+          <div id="kpi-hot-sub" class="kpi-sub">年輕人熱門標的保留數</div>
+        </button>
+        <button data-kpi="reject" class="kpi-card group">
+          <div class="kpi-label text-slate-600 dark:text-slate-300"><span class="dot bg-rose-500"></span>已剔除</div>
+          <div id="kpi-reject" class="kpi-value text-slate-700 dark:text-slate-200">–</div>
+          <div id="kpi-reject-sub" class="kpi-sub">全市場 – 檔中</div>
+        </button>
+      </div>
+
+      <!-- Toolbar -->
+      <div class="card p-3 sm:p-4 space-y-3">
+        <div class="flex flex-col lg:flex-row lg:items-center gap-3">
+          <div class="relative flex-1 min-w-0">
+            <svg viewBox="0 0 24 24" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="search" type="search" autocomplete="off" placeholder="搜尋代號或公司名稱，例如 NVDA、Palantir、半導體…" class="input pl-10" />
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <div class="seg" role="tablist" aria-label="篩選方案">
+              <button data-preset="growth" class="seg-btn">NCB 成長版</button>
+              <button data-preset="conservative" class="seg-btn">藍籌保守版</button>
+            </div>
+            <button id="btn-params" class="btn-ghost">
+              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+              調整門檻<span id="custom-dot" class="hidden w-1.5 h-1.5 rounded-full bg-brand-violet"></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <div class="seg">
+              <button data-asset="all" class="seg-btn">全部</button>
+              <button data-asset="stock" class="seg-btn">股票</button>
+              <button data-asset="etf" class="seg-btn">ETF</button>
+            </div>
+            <span class="w-px h-5 bg-slate-200 dark:bg-slate-700 mx-1 hidden sm:block"></span>
+            <button data-status="pool" class="chip">准入＋待覆核</button>
+            <button data-status="admit" class="chip">僅准入</button>
+            <button data-status="review" class="chip">僅待覆核</button>
+            <button data-status="reject" class="chip">已剔除</button>
+            <button data-status="all" class="chip">全部</button>
+            <button id="chip-hot" class="chip">🔥 熱門</button>
+            <button id="chip-mine" class="chip">★ 我的持倉</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-copy" class="btn-ghost text-xs" title="複製目前清單的代號，方便貼到券商自選股">
+              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+              複製代號
+            </button>
+            <button id="btn-live" class="btn-ghost text-xs" title="盤中透過騰訊財經刷新本頁股價（只更新顯示價格，不改變 30 日均值判定）">
+              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+              盤中即時價
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Results -->
+      <div class="card overflow-hidden">
+        <div class="flex items-center justify-between px-4 sm:px-5 py-3 border-b border-slate-100 dark:border-slate-800">
+          <p id="result-count" class="text-sm text-slate-600 dark:text-slate-300">–</p>
+          <select id="sort" class="select text-xs" aria-label="排序">
+            <option value="dv">依 30 日均成交額</option>
+            <option value="size">依市值／AUM</option>
+            <option value="chg">依當日漲跌</option>
+            <option value="trend">依 30 日漲跌</option>
+            <option value="symbol">依代號 A→Z</option>
+            <option value="listing">依上市日（新→舊）</option>
+          </select>
+        </div>
+
+        <!-- Desktop table -->
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="text-left text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40">
+                <th class="th w-10"></th>
+                <th class="th">標的</th>
+                <th class="th text-right">價格</th>
+                <th class="th text-center">30 日走勢</th>
+                <th class="th text-right">市值／AUM</th>
+                <th class="th text-right">30 日均成交額</th>
+                <th class="th">上市</th>
+                <th class="th">判定</th>
+              </tr>
+            </thead>
+            <tbody id="tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+        <!-- Mobile cards -->
+        <div id="mobile-list" class="md:hidden divide-y divide-slate-100 dark:divide-slate-800"></div>
+
+        <div id="empty" class="hidden py-16 text-center">
+          <p class="text-sm text-slate-500">沒有符合條件的標的</p>
+          <button id="btn-empty-reset" class="mt-3 text-sm text-brand font-medium hover:underline">清除搜尋與篩選</button>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 px-4 sm:px-5 py-3 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500">
+          <span id="page-info">–</span>
+          <div class="flex items-center gap-1.5">
+            <button id="pg-prev" class="btn-ghost text-xs px-3 py-1.5">上一頁</button>
+            <button id="pg-next" class="btn-ghost text-xs px-3 py-1.5">下一頁</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: 排除分析 ============ -->
+    <section id="view-excl" class="hidden space-y-5">
+      <div class="card p-5">
+        <h2 class="text-lg font-bold">標的為什麼被剔除？</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">「命中」＝觸發該條規則的檔數（一檔可同時觸發多條）；「只差這條」＝其他條件都過，只因這一條被擋下——放寬它最能擴大交易池。</p>
+      </div>
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        <div class="card p-5 space-y-4">
+          <div class="flex items-center justify-between"><h3 class="font-semibold">股票</h3><span id="excl-stock-total" class="text-xs text-slate-500"></span></div>
+          <div class="relative h-64"><canvas id="chart-excl-stock"></canvas></div>
+          <div id="excl-stock-table"></div>
+        </div>
+        <div class="card p-5 space-y-4">
+          <div class="flex items-center justify-between"><h3 class="font-semibold">ETF</h3><span id="excl-etf-total" class="text-xs text-slate-500"></span></div>
+          <div class="relative h-64"><canvas id="chart-excl-etf"></canvas></div>
+          <div id="excl-etf-table"></div>
+        </div>
+      </div>
+      <div class="card p-5">
+        <h3 class="font-semibold">只差一條就能入池的熱門股</h3>
+        <p class="text-xs text-slate-500 mt-1 mb-3">30 日均成交額排名前列、但被單一規則擋下的股票。點擊可查看原因。</p>
+        <div id="near-miss" class="flex flex-wrap gap-2"></div>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: 篩選規則 ============ -->
+    <section id="view-rules" class="hidden space-y-5">
+      <div class="card p-5 sm:p-6">
+        <h2 class="text-lg font-bold">三層篩選邏輯，一看就懂</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+          <div class="rounded-2xl p-4 bg-rose-50 dark:bg-rose-950/30 border border-rose-100 dark:border-rose-900/50">
+            <div class="text-sm font-bold text-rose-700 dark:text-rose-300">① 硬性剔除（永不放行）</div>
+            <ul class="mt-2 text-sm space-y-1.5 text-slate-700 dark:text-slate-300 list-disc pl-5">
+              <li>非 NYSE／NASDAQ 主板（ETF 另含 NYSE Arca、Cboe）</li>
+              <li>SPAC 殼股、權證、Unit、Rights、特別股、債券</li>
+              <li>PTP 合夥企業（IRS 1446(f) 10% 預扣稅）</li>
+              <li>近 24 個月反向拆股、或已公告即將反向拆股</li>
+              <li>破產申請、Nasdaq 未達上市標準／延遲申報</li>
+              <li>槓桿、反向、VIX 波動率 ETF 與 ETN</li>
+            </ul>
+          </div>
+          <div class="rounded-2xl p-4 bg-blue-50 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/50">
+            <div class="text-sm font-bold text-blue-700 dark:text-blue-300">② 量化門檻（可調整）</div>
+            <ul class="mt-2 text-sm space-y-1.5 text-slate-700 dark:text-slate-300 list-disc pl-5">
+              <li>30 日均成交額（流動性核心）</li>
+              <li>市值／ETF 資產規模</li>
+              <li>收盤價、上市滿月數、均量</li>
+              <li>落在門檻 0～5% 內 → 預警，進待覆核</li>
+            </ul>
+          </div>
+          <div class="rounded-2xl p-4 bg-orange-50 dark:bg-orange-950/30 border border-orange-100 dark:border-orange-900/50">
+            <div class="text-sm font-bold text-orange-700 dark:text-orange-300">③ 熱門豁免（不錯殺）</div>
+            <ul class="mt-2 text-sm space-y-1.5 text-slate-700 dark:text-slate-300 list-disc pl-5">
+              <li>30 日均成交額 ≥ 熱門門檻，或在熱門清單內</li>
+              <li>只差「市值／股價／上市月數／均量」時 → 降為待覆核，不剔除</li>
+              <li>新 IPO、高波動成長股不會被誤殺</li>
+              <li>不豁免 ① 的任何硬性規則</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="card p-5 sm:p-6">
+        <h2 class="text-base font-bold mb-3">兩套方案門檻對照</h2>
+        <div class="overflow-x-auto"><table class="w-full text-sm" id="preset-table"></table></div>
+      </div>
+      <div class="card p-5 sm:p-6">
+        <h2 class="text-base font-bold mb-3">判定結果說明</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+          <div class="rounded-xl p-3 border border-slate-200 dark:border-slate-800"><span class="badge badge-admit">符合准入</span><p class="mt-2 text-slate-600 dark:text-slate-400">所有規則通過，可放入核心交易池。</p></div>
+          <div class="rounded-xl p-3 border border-slate-200 dark:border-slate-800"><span class="badge badge-review">待覆核</span><p class="mt-2 text-slate-600 dark:text-slate-400">落在預警帶、數據不完整、8-K 需人工確認，或熱門豁免。</p></div>
+          <div class="rounded-xl p-3 border border-slate-200 dark:border-slate-800"><span class="badge badge-reject">已剔除</span><p class="mt-2 text-slate-600 dark:text-slate-400">觸發硬性規則，或量化門檻未達標。</p></div>
+          <div class="rounded-xl p-3 border border-slate-200 dark:border-slate-800"><span class="badge badge-exit">no buy、可賣出</span><p class="mt-2 text-slate-600 dark:text-slate-400">已標記持倉的標的觸發准出：禁止加倉、允許賣出。</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: 數據來源 ============ -->
+    <section id="view-sources" class="hidden space-y-5">
+      <div class="card p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold">真實數據，每個交易日自動更新</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">GitHub Actions 於美東收盤後自動抓取以下官方／公開來源，生成數據檔並發佈到本站。全程免 API Key，打開網頁即是最新數據。</p>
+          </div>
+          <div id="src-stamp" class="shrink-0 text-right text-sm"></div>
+        </div>
+        <div id="src-counts" class="grid grid-cols-2 md:grid-cols-5 gap-3 mt-5"></div>
+      </div>
+      <div class="card p-5 sm:p-6">
+        <h2 class="text-base font-bold mb-3">來源與用途</h2>
+        <div class="overflow-x-auto"><table class="w-full text-sm" id="src-table"></table></div>
+        <p class="text-xs text-slate-500 mt-4 leading-relaxed">說明：30 日均成交額＝近 30 個交易日（收盤價 × 成交量）平均；未取得 30 日行情的極小型標的以單日成交額近似並標示「單日」。上市日優先序：StockAnalysis IPO 日 → Nasdaq 歷史首個交易日 → Nasdaq IPO 年份（推定）。本工具僅供研究篩選，不構成投資建議。</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-slate-200 dark:border-slate-800 py-5 text-center text-xs text-slate-500">
+    NCB 美股核心交易池篩選器 · 數據僅供參考，不構成投資建議 · <a class="hover:underline" href="https://github.com/cjlrestlong-AI/ncb-us-core-pool" target="_blank" rel="noopener">GitHub</a>
+  </footer>
+
+  <!-- ============ Params Sheet ============ -->
+  <div id="sheet-backdrop" class="fixed inset-0 bg-slate-950/40 z-40 hidden"></div>
+  <aside id="sheet" class="fixed inset-y-0 right-0 w-full max-w-md bg-white dark:bg-slate-900 z-50 shadow-2xl translate-x-full transition-transform duration-200 flex flex-col" aria-label="調整門檻">
+    <div class="flex items-center justify-between px-5 h-16 border-b border-slate-200 dark:border-slate-800 shrink-0">
+      <h2 class="font-bold">調整篩選門檻</h2>
+      <div class="flex items-center gap-2">
+        <button id="btn-reset-params" class="text-xs text-brand font-medium hover:underline">恢復方案預設</button>
+        <button class="btn-icon" data-close-sheet aria-label="關閉"><svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+    <div id="param-form" class="flex-1 overflow-y-auto p-5 space-y-6 text-sm"></div>
+    <div class="p-4 border-t border-slate-200 dark:border-slate-800 shrink-0">
+      <button data-close-sheet class="btn-primary w-full justify-center py-2.5">完成（已即時套用）</button>
+    </div>
+  </aside>
+
+  <!-- ============ Detail Drawer ============ -->
+  <div id="drawer-backdrop" class="fixed inset-0 bg-slate-950/40 z-40 hidden"></div>
+  <aside id="drawer" class="fixed inset-y-0 right-0 w-full max-w-xl bg-white dark:bg-slate-900 z-50 shadow-2xl translate-x-full transition-transform duration-200 flex flex-col" aria-label="標的詳情">
+    <div class="px-5 pt-4 pb-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 id="d-symbol" class="text-2xl font-bold tracking-tight"></h2>
+            <span id="d-badge"></span>
+          </div>
+          <p id="d-name" class="text-sm text-slate-500 dark:text-slate-400 truncate"></p>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="d-star" class="btn-icon" title="標記為我的持倉"></button>
+          <button class="btn-icon" data-close-drawer aria-label="關閉"><svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+      </div>
+      <div class="flex items-baseline gap-3 mt-2">
+        <span id="d-price" class="text-3xl font-semibold tabular-nums"></span>
+        <span id="d-chg" class="text-sm font-semibold tabular-nums"></span>
+        <span id="d-asof" class="text-xs text-slate-400"></span>
+      </div>
+    </div>
+    <div class="flex-1 overflow-y-auto p-5 space-y-5">
+      <div id="d-verdict"></div>
+      <div id="d-metrics" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+      <div class="rounded-2xl border border-slate-200 dark:border-slate-800 p-3">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-xs font-semibold">近 30 個交易日 K 線</span>
+          <span id="d-readout" class="text-[11px] font-mono text-slate-500 tabular-nums"></span>
+        </div>
+        <div id="d-chart" class="h-56"></div>
+      </div>
+      <div>
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">逐條規則檢查</h3>
+        <div id="d-rules" class="space-y-1.5"></div>
+      </div>
+      <div class="flex flex-wrap gap-2" id="d-links"></div>
+      <div>
+        <label class="text-xs font-semibold text-slate-500" for="d-note">我的備註（只存在本機瀏覽器）</label>
+        <textarea id="d-note" rows="2" class="input mt-1 text-sm" placeholder="例如：等回檔再加倉…"></textarea>
+      </div>
+    </div>
+  </aside>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>
