@@ -43,6 +43,7 @@
 
       <nav class="hidden md:flex items-center gap-1 mx-auto bg-slate-100 dark:bg-slate-800 p-1 rounded-full" aria-label="主選單">
         <button data-nav="list" class="nav-btn">交易清單</button>
+        <button data-nav="va" class="nav-btn">₿ 虛擬資產</button>
         <button data-nav="excl" class="nav-btn">排除分析</button>
         <button data-nav="rules" class="nav-btn">篩選規則</button>
         <button data-nav="sources" class="nav-btn">數據來源</button>
@@ -61,6 +62,7 @@
     </div>
     <nav class="md:hidden flex items-center gap-1 px-3 pb-2 overflow-x-auto" aria-label="主選單（行動版）">
       <button data-nav="list" class="nav-btn">交易清單</button>
+      <button data-nav="va" class="nav-btn">₿ 虛擬資產</button>
       <button data-nav="excl" class="nav-btn">排除分析</button>
       <button data-nav="rules" class="nav-btn">篩選規則</button>
       <button data-nav="sources" class="nav-btn">數據來源</button>
@@ -200,6 +202,93 @@
       </div>
     </section>
 
+    <!-- ============ VIEW: 虛擬資產專區 ============ -->
+    <section id="view-va" class="hidden space-y-5">
+      <div class="card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-amber-200/80 dark:border-amber-900/60 bg-gradient-to-r from-amber-50/70 via-white to-white dark:from-amber-950/30 dark:via-slate-900 dark:to-slate-900">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-lg font-bold">虛擬資產專區</h2>
+            <span class="tag tag-va">₿ 虛擬資產</span>
+            <span class="badge badge-reject">核心交易池硬性排除</span>
+          </div>
+          <p class="text-sm text-slate-600 dark:text-slate-400">涵蓋加密貨幣交易所、礦企、幣本位儲備公司、穩定幣發行商等虛擬資產個股，以及比特幣／以太幣／Solana 等現貨、期貨與區塊鏈 ETF。此類標的已於主交易池硬性排除，獨立集中於本專區供檢視。</p>
+        </div>
+        <div class="grid grid-cols-3 gap-2.5 shrink-0">
+          <div class="metric text-center min-w-[78px]"><div class="k">全部</div><div id="va-cnt-all" class="v text-lg">–</div></div>
+          <div class="metric text-center min-w-[78px]"><div class="k">個股</div><div id="va-cnt-stock" class="v text-lg">–</div></div>
+          <div class="metric text-center min-w-[78px]"><div class="k">ETF</div><div id="va-cnt-etf" class="v text-lg">–</div></div>
+        </div>
+      </div>
+
+      <!-- VA Toolbar -->
+      <div class="card p-3 sm:p-4 space-y-3">
+        <div class="flex flex-col lg:flex-row lg:items-center gap-3">
+          <div class="relative flex-1 min-w-0">
+            <svg viewBox="0 0 24 24" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="va-search" type="search" autocomplete="off" placeholder="搜尋虛擬資產代號或名稱，例如 COIN、MSTR、IBIT、Bitcoin、Ethereum…" class="input pl-10" />
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <div class="seg" role="tablist" aria-label="虛擬資產類型">
+              <button data-va-asset="all" class="seg-btn">全部</button>
+              <button data-va-asset="stock" class="seg-btn">虛擬資產個股</button>
+              <button data-va-asset="etf" class="seg-btn">虛擬資產 ETF</button>
+            </div>
+            <button id="va-copy" class="btn-ghost text-xs" title="複製本專區清單代號">
+              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+              複製代號
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- VA Results -->
+      <div class="card overflow-hidden">
+        <div class="flex items-center justify-between px-4 sm:px-5 py-3 border-b border-slate-100 dark:border-slate-800">
+          <p id="va-result-count" class="text-sm text-slate-600 dark:text-slate-300">–</p>
+          <select id="va-sort" class="select text-xs" aria-label="虛擬資產排序">
+            <option value="dv">依 30 日均成交額</option>
+            <option value="size">依市值／AUM</option>
+            <option value="chg">依當日漲跌</option>
+            <option value="trend">依 30 日漲跌</option>
+            <option value="symbol">依代號 A→Z</option>
+            <option value="listing">依上市日（新→舊）</option>
+          </select>
+        </div>
+
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="text-left text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40">
+                <th class="th w-10"></th>
+                <th class="th">標的（虛擬資產標籤）</th>
+                <th class="th text-right">價格</th>
+                <th class="th text-center">30 日走勢</th>
+                <th class="th text-right">市值／AUM</th>
+                <th class="th text-right">30 日均成交額</th>
+                <th class="th">上市</th>
+                <th class="th">主池狀態</th>
+              </tr>
+            </thead>
+            <tbody id="va-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+        <div id="va-mobile-list" class="md:hidden divide-y divide-slate-100 dark:divide-slate-800"></div>
+
+        <div id="va-empty" class="hidden py-16 text-center">
+          <p class="text-sm text-slate-500">沒有符合條件的虛擬資產標的</p>
+          <button id="btn-va-empty-reset" class="mt-3 text-sm text-brand font-medium hover:underline">清除搜尋與篩選</button>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 px-4 sm:px-5 py-3 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500">
+          <span id="va-page-info">–</span>
+          <div class="flex items-center gap-1.5">
+            <button id="va-pg-prev" class="btn-ghost text-xs px-3 py-1.5">上一頁</button>
+            <button id="va-pg-next" class="btn-ghost text-xs px-3 py-1.5">下一頁</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ============ VIEW: 排除分析 ============ -->
     <section id="view-excl" class="hidden space-y-5">
       <div class="card p-5">
@@ -239,6 +328,7 @@
               <li>近 24 個月反向拆股、或已公告即將反向拆股</li>
               <li>破產申請、Nasdaq 未達上市標準／延遲申報</li>
               <li>槓桿、反向、VIX 波動率 ETF 與 ETN</li>
+              <li>虛擬資產個股與虛擬資產 ETF（獨立歸類於「₿ 虛擬資產」專區）</li>
             </ul>
           </div>
           <div class="rounded-2xl p-4 bg-blue-50 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/50">

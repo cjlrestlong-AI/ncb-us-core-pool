@@ -49,6 +49,26 @@
   const STOCK_EXCHANGES = new Set(['NYSE', 'NASDAQ']);
   const ETF_EXCHANGES = new Set(['NYSE', 'NASDAQ', 'NYSE Arca', 'Cboe BZX']);
 
+  // 虛擬資產（加密貨幣／區塊鏈個股與 ETF）識別規則
+  const RE_VA_ETF = /(\bBITCOIN\b|\bETHEREUM\b|\bETHER\b|\bCRYPTO\w*|\bBLOCKCHAIN\b|\bDIGITAL ASSET\w*|\bSOLANA\b|\bXRP\b|\bRIPPLE\b|\bDOGECOIN\b|\bLITECOIN\b|\bCARDANO\b|\bSTABLECOIN\w*|\bCOINBASE\b|\bBTC\b|\bETH\b|\bBITWISE\b|\bGRAYSCALE\b|\b21SHARES\b|\bCOINSHARES\b|\bVALKYRIE\b|\bHASHGLOBAL\b|\bHASHKEY\b|\bCOINDESK\b|\bDEFI\b|\bWEB3\b|\bHYPERLIQUID\b|\bSUI\b|\bHEDERA\b|\bAVALANCHE\b|\bCHAINLINK\b|\bPOLKADOT\b|\bMSTR\b|STRATEGY\s+OPTION|COIN\s+OPTION|MARA\s+OPTION)/i;
+  const RE_VA_STOCK = /(\bBITCOIN\b|\bETHEREUM\b|\bCRYPTO\w*|\bBLOCKCHAIN\b|\bDIGITAL ASSET\w*|\bSOLANA\b|\bSTABLECOIN\w*|\bCOINBASE\b|\bCOINSHARES\b|\bBITMINE\b|\bBITDEER\b|\bBIT DIGITAL\b|\bTERAWULF\b|\bCLEANSPARK\b|\bCIPHER DIGITAL\b|\bCIPHER MINING\b|\bGALAXY DIGITAL\b|\bNAKAMOTO\b|\bDEFI DEVELOPMENT\b|\bBTC DIGITAL\b|\bBTC DEVELOPMENT\b)/i;
+  const VA_STOCK_SYMS = new Set([
+    'COIN', 'MSTR', 'STRC', 'STRF', 'STRD', 'STRK',
+    'MARA', 'RIOT', 'CLSK', 'CIFR', 'IREN', 'WULF', 'HUT', 'CORZ', 'BTDR',
+    'BTBT', 'BITF', 'HIVE', 'CAN', 'BTCM', 'SOS', 'EBON', 'GREE', 'ARBK', 'SDIG', 'MIGI', 'SLNH', 'DGHI', 'CANG', 'BTOG',
+    'CRCL', 'BMNR', 'SBET', 'GLXY', 'XXI', 'BKKT', 'DFDV', 'UPXI', 'NAKA', 'EXOD', 'ABTC', 'BLSH', 'GEMI', 'CSHR', 'USDE', 'SDEV', 'HSDT', 'BGIN', 'BTCT',
+  ]);
+  const VA_ETF_SYMS = new Set([
+    'IBIT', 'FBTC', 'ETHA', 'BITB', 'ARKB', 'GBTC', 'BTC', 'ETHE', 'ETH', 'BITO', 'BTCO', 'HODL', 'BRRR', 'BTCW',
+    'EZBC', 'EZET', 'ETHW', 'ETHV', 'QETH', 'BLOK', 'BITQ', 'DAPP', 'BKCH', 'CRPT', 'WGMI', 'FDIG', 'ARKF',
+    'CONY', 'MSTY', 'BITX', 'BITU', 'SBIT', 'BITI',
+  ]);
+  function isVirtualAssetItem(it) {
+    const hay = `${it.n || ''} ${it.fn || ''} ${it.cat || ''}`;
+    if (it.t === 'etf') return VA_ETF_SYMS.has(it.s) || RE_VA_ETF.test(hay);
+    return VA_STOCK_SYMS.has(it.s) || RE_VA_STOCK.test(hay);
+  }
+
   // 狀態
   const state = {
     nav: 'list',
@@ -61,6 +81,8 @@
     evals: [],
     filtered: [],
     filters: { q: '', asset: 'all', status: 'pool', hotOnly: false, mineOnly: false, sort: 'dv', page: 1, pageSize: 50 },
+    vaFiltered: [],
+    vaFilters: { q: '', asset: 'all', sort: 'dv', page: 1, pageSize: 50 },
     holdings: new Set(),
     notes: {},
     liveQuotes: {},
@@ -213,6 +235,27 @@
       }
     }
 
+    // 4.5 虛擬資產個股與虛擬資產 ETF（核心池硬性排除，獨立歸類於「₿ 虛擬資產」專區）
+    const isVa = isVirtualAssetItem(it);
+    if (isVa) {
+      const vaLabel = isEtf ? '虛擬資產 ETF' : '虛擬資產個股';
+      hardFails.push({
+        id: 'virtualAsset',
+        label: vaLabel,
+        detail: isEtf
+          ? '加密貨幣／區塊鏈相關 ETF，核心交易池硬性排除（已歸入「₿ 虛擬資產」專區）'
+          : '加密貨幣交易所／礦企／幣本位儲備等虛擬資產個股，核心交易池硬性排除（已歸入「₿ 虛擬資產」專區）',
+      });
+      tags.unshift({ label: '₿ 虛擬資產', cls: 'tag-va' });
+      rules.push({
+        id: 'virtualAsset',
+        name: '虛擬資產排雷',
+        status: 'fail',
+        hard: true,
+        detail: `${vaLabel}，核心交易池硬性排除（已歸入「₿ 虛擬資產」專區）`,
+      });
+    }
+
     // 5. 反向拆股（24 個月內，或即將生效）
     if (it.rs) {
       hardFails.push({ id: 'rsplit', label: '近 24 月反向拆股', detail: `${it.rs.date}（${it.rs.ratio || 'Reverse'}，來源：${it.rs.src}）` });
@@ -320,6 +363,7 @@
 
     // ---------- 准出規則（僅對已持倉標的產生 TTL） ----------
     const exitReasons = [];
+    if (isVa) exitReasons.push(isEtf ? '虛擬資產 ETF' : '虛擬資產個股');
     if (badComp.length) exitReasons.push(badComp[0]);
     if (it.rs || it.rsUpcoming) exitReasons.push('反向拆股');
     if (isEtf && dvM != null && dvM < p.etfDvM * 0.6) exitReasons.push(`ETF 均額跌破准出線（$${(p.etfDvM * 0.6).toFixed(1)}M）`);
@@ -361,7 +405,7 @@
 
     return {
       it, rules, hardFails, softFails, allFails, warns, tags,
-      decision, rescued, isHot, held, summary, exitReasons,
+      decision, rescued, isHot, isVa, held, summary, exitReasons,
       sizeUsd: isEtf ? (it.aum ?? null) : (it.mc ?? null),
       trend30: calcTrend30(it.cl),
       deduped: false,
@@ -554,6 +598,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="font-bold text-base">${esc(it.s)}</span>
               ${it.t === 'etf' ? '<span class="tag tag-etf">ETF</span>' : ''}
+              ${e.isVa ? '<span class="tag tag-va">₿ 虛擬資產</span>' : ''}
               ${e.isHot ? '<span class="tag tag-hot">🔥</span>' : ''}
               ${badgeHtml(e.decision)}
             </div>
@@ -568,6 +613,126 @@
           <span>${it.t === 'etf' ? 'AUM' : '市值'} <strong class="text-slate-700 dark:text-slate-200">${fmtSize(e.sizeUsd)}</strong></span>
           <span>30日均額 <strong class="text-slate-700 dark:text-slate-200">${fmtDv(it.dv)}</strong></span>
           <span>${e.summary ? esc(e.summary) : (it.ld || '—')}</span>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // =========================================================================
+  // 6.5 渲染：虛擬資產專區 Tab
+  // =========================================================================
+  function renderVirtualAssets() {
+    const f = state.vaFilters;
+    const q = f.q.trim().toLowerCase();
+    const allVa = state.evals.filter((e) => !e.deduped && e.isVa);
+    const stockCnt = allVa.filter((e) => e.it.t === 'stock').length;
+    const etfCnt = allVa.filter((e) => e.it.t === 'etf').length;
+
+    $('#va-cnt-all').textContent = allVa.length.toLocaleString();
+    $('#va-cnt-stock').textContent = stockCnt.toLocaleString();
+    $('#va-cnt-etf').textContent = etfCnt.toLocaleString();
+
+    let out = allVa;
+    if (f.asset !== 'all') out = out.filter((e) => e.it.t === f.asset);
+    if (q) {
+      out = out.filter((e) =>
+        e.it.s.toLowerCase().includes(q) ||
+        (e.it.n || '').toLowerCase().includes(q) ||
+        (e.it.fn || '').toLowerCase().includes(q) ||
+        (e.it.cat || '').toLowerCase().includes(q)
+      );
+    }
+
+    const sortFns = {
+      dv: (a, b) => (b.it.dv || -1) - (a.it.dv || -1),
+      size: (a, b) => (b.sizeUsd || -1) - (a.sizeUsd || -1),
+      chg: (a, b) => (b.it.chg ?? -999) - (a.it.chg ?? -999),
+      trend: (a, b) => (b.trend30 ?? -999) - (a.trend30 ?? -999),
+      symbol: (a, b) => a.it.s.localeCompare(b.it.s),
+      listing: (a, b) => (b.it.ld || '').localeCompare(a.it.ld || ''),
+    };
+    out = out.slice().sort(sortFns[f.sort] || sortFns.dv);
+    state.vaFiltered = out;
+
+    const total = out.length;
+    const maxPage = Math.max(1, Math.ceil(total / f.pageSize));
+    if (f.page > maxPage) f.page = 1;
+    const start = (f.page - 1) * f.pageSize;
+    const slice = out.slice(start, start + f.pageSize);
+
+    $('#va-result-count').innerHTML = `顯示 <strong>${total.toLocaleString()}</strong> 檔虛擬資產標的`;
+    $('#va-page-info').textContent = `第 ${f.page} / ${maxPage} 頁（每頁 ${f.pageSize} 筆）`;
+    $('#va-pg-prev').disabled = f.page <= 1;
+    $('#va-pg-next').disabled = f.page >= maxPage;
+    $('#va-empty').classList.toggle('hidden', total > 0);
+    $$('[data-va-asset]').forEach((b) => b.classList.toggle('active', b.dataset.vaAsset === f.asset));
+
+    $('#va-tbody').innerHTML = slice.map((e) => {
+      const it = e.it;
+      const qLive = state.liveQuotes[it.s];
+      const px = qLive ? qLive.px : it.px;
+      const chg = qLive ? qLive.chg : it.chg;
+      const otherTags = e.tags.filter((t) => t.cls !== 'tag-va').slice(0, 2);
+      const inlineTags = [
+        '<span class="tag tag-va">₿ 虛擬資產</span>',
+        it.t === 'etf' ? '<span class="tag tag-etf">ETF</span>' : (it.st === 'adr' ? '<span class="tag tag-adr">ADR</span>' : '<span class="tag tag-muted">個股</span>'),
+        e.isHot ? '<span class="tag tag-hot">🔥 熱門</span>' : '',
+        ...otherTags.map((t) => `<span class="tag ${t.cls}">${esc(t.label)}</span>`),
+      ].filter(Boolean).join(' ');
+      const ldTxt = it.ld ? ((it.lsrc || '').includes('年份') ? `${it.ld.slice(0, 4)}年` : it.ld) : '—';
+
+      return `<tr class="row" data-open="${esc(it.s)}">
+        <td class="td pr-0">${starBtnHtml(it.s, e.held)}</td>
+        <td class="td">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="font-bold text-slate-900 dark:text-white">${esc(it.s)}</span>
+            ${inlineTags}
+          </div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[280px]">${esc(it.n)} <span class="text-slate-400">· ${esc(it.ex || '—')}</span></div>
+        </td>
+        <td class="td text-right">
+          <div class="font-semibold">${fmtPrice(px)}</div>
+          <div class="text-xs ${(chg ?? 0) >= 0 ? 'up' : 'down'}">${fmtChg(chg)}${qLive ? ' <span class="text-[10px] text-emerald-500">●</span>' : ''}</div>
+        </td>
+        <td class="td text-center">${sparklineSvg(it.cl)}</td>
+        <td class="td text-right font-medium">${fmtSize(e.sizeUsd)}</td>
+        <td class="td text-right">
+          <div class="font-medium">${fmtDv(it.dv)}</div>
+          ${it.nd === 1 ? '<div class="text-[10px] text-amber-500">單日估算</div>' : ''}
+        </td>
+        <td class="td text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">${esc(ldTxt)}</td>
+        <td class="td">
+          ${badgeHtml(e.decision)}
+          <div class="reason mt-0.5">${it.t === 'etf' ? '虛擬資產 ETF（硬性排除）' : '虛擬資產個股（硬性排除）'}</div>
+        </td>
+      </tr>`;
+    }).join('');
+
+    $('#va-mobile-list').innerHTML = slice.map((e) => {
+      const it = e.it;
+      const qLive = state.liveQuotes[it.s];
+      const px = qLive ? qLive.px : it.px;
+      const chg = qLive ? qLive.chg : it.chg;
+      return `<div class="p-4 row" data-open="${esc(it.s)}">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-bold text-base">${esc(it.s)}</span>
+              <span class="tag tag-va">₿ 虛擬資產</span>
+              ${it.t === 'etf' ? '<span class="tag tag-etf">ETF</span>' : '<span class="tag tag-muted">個股</span>'}
+              ${badgeHtml(e.decision)}
+            </div>
+            <div class="text-xs text-slate-500 truncate mt-0.5">${esc(it.n)}</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-semibold">${fmtPrice(px)}</div>
+            <div class="text-xs ${(chg ?? 0) >= 0 ? 'up' : 'down'}">${fmtChg(chg)}</div>
+          </div>
+        </div>
+        <div class="flex items-center justify-between text-xs text-slate-500 mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <span>${it.t === 'etf' ? 'AUM' : '市值'} <strong class="text-slate-700 dark:text-slate-200">${fmtSize(e.sizeUsd)}</strong></span>
+          <span>30日均額 <strong class="text-slate-700 dark:text-slate-200">${fmtDv(it.dv)}</strong></span>
+          <span>${it.ld || '—'}</span>
         </div>
       </div>`;
     }).join('');
@@ -595,7 +760,7 @@
     const q = state.liveQuotes[sym];
 
     $('#d-symbol').textContent = sym;
-    $('#d-badge').innerHTML = badgeHtml(e.decision);
+    $('#d-badge').innerHTML = badgeHtml(e.decision) + (e.isVa ? ' <span class="tag tag-va">₿ 虛擬資產</span>' : '');
     $('#d-name').textContent = `${it.n} · ${it.ex || '—'}${it.sec ? ` · ${it.sec}` : ''}${it.cat ? ` · ${it.cat}` : ''}`;
     $('#d-price').textContent = fmtPrice(q ? q.px : it.px);
     const chg = q ? q.chg : it.chg;
@@ -956,6 +1121,7 @@
       '上市/成立日': e.it.ld || '',
       '上市日來源': e.it.lsrc || '',
       '熱門標的': e.isHot ? '是' : '',
+      '虛擬資產': e.isVa ? '是' : '',
       '判定': { admit: '符合准入', review: '待覆核', reject: '已剔除', exit: 'no buy、可賣出' }[e.decision],
       '原因說明': e.summary || '',
       '我的持倉': e.held ? '是' : '',
@@ -965,9 +1131,10 @@
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(active.filter((e) => e.decision === 'admit' && e.it.t === 'stock').map(toRow)), '符合准入_股票');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(active.filter((e) => e.decision === 'admit' && e.it.t === 'etf').map(toRow)), '符合准入_ETF');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(active.filter((e) => e.decision === 'review').map(toRow)), '待覆核');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(active.filter((e) => e.isVa).map(toRow)), '虛擬資產專區');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(active.filter((e) => e.decision === 'reject' || e.decision === 'exit').map(toRow)), '已剔除與准出');
     XLSX.writeFile(wb, `NCB美股核心交易池_${state.meta?.asOf || 'export'}.xlsx`);
-    toast('已匯出 Excel（4 張工作表）', 'ok');
+    toast('已匯出 Excel（5 張工作表）', 'ok');
   }
 
   function copySymbols() {
@@ -979,13 +1146,23 @@
     );
   }
 
+  function copyVaSymbols() {
+    const txt = state.vaFiltered.map((e) => e.it.s).join(', ');
+    if (!txt) return toast('虛擬資產清單為空', 'warn');
+    navigator.clipboard.writeText(txt).then(
+      () => toast(`已複製 ${state.vaFiltered.length} 個虛擬資產代號`, 'ok'),
+      () => toast('無法存取剪貼簿', 'err')
+    );
+  }
+
   // =========================================================================
   // 12. 導覽與事件綁定
   // =========================================================================
   function switchNav(nav) {
     state.nav = nav;
-    ['list', 'excl', 'rules', 'sources'].forEach((v) => $(`#view-${v}`).classList.toggle('hidden', v !== nav));
+    ['list', 'va', 'excl', 'rules', 'sources'].forEach((v) => $(`#view-${v}`).classList.toggle('hidden', v !== nav));
     $$('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === nav));
+    if (nav === 'va') renderVirtualAssets();
     if (nav === 'excl') renderExclusions();
   }
 
@@ -993,6 +1170,7 @@
     evaluateAll();
     applyFilters();
     renderList();
+    if (state.nav === 'va') renderVirtualAssets();
     if (state.nav === 'excl') renderExclusions();
     if (state.drawerSym) openDrawer(state.drawerSym);
   }
@@ -1007,6 +1185,7 @@
     $('#btn-export').addEventListener('click', exportExcel);
     $('#btn-copy').addEventListener('click', copySymbols);
     $('#btn-live').addEventListener('click', refreshLivePage);
+    $('#va-copy').addEventListener('click', copyVaSymbols);
 
     let searchTimer;
     $('#search').addEventListener('input', (e) => {
@@ -1014,6 +1193,23 @@
       searchTimer = setTimeout(() => { state.filters.q = e.target.value; state.filters.page = 1; applyFilters(); renderList(); }, 120);
     });
     $('#sort').addEventListener('change', (e) => { state.filters.sort = e.target.value; state.filters.page = 1; applyFilters(); renderList(); });
+
+    let vaSearchTimer;
+    $('#va-search').addEventListener('input', (e) => {
+      clearTimeout(vaSearchTimer);
+      vaSearchTimer = setTimeout(() => { state.vaFilters.q = e.target.value; state.vaFilters.page = 1; renderVirtualAssets(); }, 120);
+    });
+    $('#va-sort').addEventListener('change', (e) => { state.vaFilters.sort = e.target.value; state.vaFilters.page = 1; renderVirtualAssets(); });
+    $$('[data-va-asset]').forEach((b) => b.addEventListener('click', () => {
+      state.vaFilters.asset = b.dataset.vaAsset; state.vaFilters.page = 1; renderVirtualAssets();
+    }));
+    $('#btn-va-empty-reset').addEventListener('click', () => {
+      state.vaFilters = { ...state.vaFilters, q: '', asset: 'all', page: 1 };
+      $('#va-search').value = '';
+      renderVirtualAssets();
+    });
+    $('#va-pg-prev').addEventListener('click', () => { if (state.vaFilters.page > 1) { state.vaFilters.page--; renderVirtualAssets(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+    $('#va-pg-next').addEventListener('click', () => { state.vaFilters.page++; renderVirtualAssets(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
 
     $$('[data-preset]').forEach((b) => b.addEventListener('click', () => {
       state.preset = b.dataset.preset;
