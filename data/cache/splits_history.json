@@ -348,5 +348,68 @@
    "ratio": "1:200",
    "type": "reverse"
   }
+ ],
+ "GLTR": [
+  {
+   "date": "2026-12-21",
+   "ratio": "10:1",
+   "type": "forward"
+  }
+ ],
+ "ABTS": [
+  {
+   "date": "2026-12-07",
+   "ratio": "1:22",
+   "type": "reverse"
+  }
+ ],
+ "CIGL": [
+  {
+   "date": "2026-12-07",
+   "ratio": "1:15",
+   "type": "reverse"
+  }
+ ],
+ "FRSX": [
+  {
+   "date": "2026-12-07",
+   "ratio": "1:10",
+   "type": "reverse"
+  }
+ ],
+ "YMAT": [
+  {
+   "date": "2026-12-07",
+   "ratio": "1:10",
+   "type": "reverse"
+  }
+ ],
+ "LABT": [
+  {
+   "date": "2026-12-07",
+   "ratio": "1:17",
+   "type": "reverse"
+  }
+ ],
+ "OPNW": [
+  {
+   "date": "2026-12-07",
+   "ratio": "1:10",
+   "type": "reverse"
+  }
+ ],
+ "VWAV": [
+  {
+   "date": "2026-12-07",
+   "ratio": "1:200",
+   "type": "reverse"
+  }
+ ],
+ "VIVS": [
+  {
+   "date": "2026-12-07",
+   "ratio": "1:20",
+   "type": "reverse"
+  }
  ]
 }
