@@ -84,7 +84,7 @@ class RateLimiter:
             self.next_t = now + self.interval
 
 
-NASDAQ_RL = RateLimiter(6)
+NASDAQ_RL = RateLimiter(12)
 SEC_RL = RateLimiter(8)      # SEC 官方上限 10 req/s
 SA_RL = RateLimiter(4)
 
@@ -619,7 +619,7 @@ def main() -> int:
     need = [s for s in etf_cands if (etf_cache.get(s) or {}).get("checked", "") < stale]
     need.sort(key=lambda s: (s not in hot_set, s not in etf_cache, s not in etfs_scr, s))  # 優先熱門與已知 ETF
     res = run_parallel("ETF 資訊 (StockAnalysis)", sa_etf_info, need, workers=4,
-                       budget_sec=min(900, time_left() * 0.25))
+                       budget_sec=min(450, time_left() * 0.16))
     for s, v in res.items():
         if v:
             etf_cache[s] = v
@@ -649,7 +649,7 @@ def main() -> int:
             need.append(s)
     need.sort(key=lambda s: -(universe[s].get("mc") or 0))
     res = run_parallel("個股 IPO 日/拆股 (StockAnalysis)", sa_stock_stats, need, workers=4,
-                       budget_sec=min(1200, time_left() * 0.3))
+                       budget_sec=min(450, time_left() * 0.18))
     for s, v in res.items():
         if v:
             stat_cache[s] = v
@@ -662,8 +662,8 @@ def main() -> int:
         sz = it.get("aum") if it["t"] == "etf" else (it.get("mc") or 0)
         return (k[0] not in hot_set, -(sz or 0) - dv1 * 10)
     bar_keys = sorted([(s, "stocks") for s in stock_cands] + [(s, "etf") for s in etf_bar_cands], key=bar_prio)
-    bars_res = run_parallel("Nasdaq 30 日行情", lambda k: fetch_bars(k[0], k[1]), bar_keys, workers=6,
-                            budget_sec=time_left() * 0.55)
+    bars_res = run_parallel("Nasdaq 30 日行情", lambda k: fetch_bars(k[0], k[1]), bar_keys, workers=12,
+                            budget_sec=time_left() * 0.72)
 
     # ---- 精準首個交易日（缺 IPO 日且上市年份較近者）----
     lst_cache_path = os.path.join(CACHE_DIR, "listing_dates.json")
