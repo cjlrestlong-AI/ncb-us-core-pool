@@ -43,7 +43,7 @@
 
       <nav class="hidden md:flex items-center gap-1 mx-auto bg-slate-100 dark:bg-slate-800 p-1 rounded-full" aria-label="主選單">
         <button data-nav="list" class="nav-btn">交易清單</button>
-        <button data-nav="va" class="nav-btn">₿ 虛擬資產</button>
+        <button data-nav="va" class="nav-btn inline-flex items-center gap-1.5"><span class="va-ico">₿</span>虛擬資產</button>
         <button data-nav="excl" class="nav-btn">排除分析</button>
         <button data-nav="rules" class="nav-btn">篩選規則</button>
         <button data-nav="sources" class="nav-btn">數據來源</button>
@@ -62,7 +62,7 @@
     </div>
     <nav class="md:hidden flex items-center gap-1 px-3 pb-2 overflow-x-auto" aria-label="主選單（行動版）">
       <button data-nav="list" class="nav-btn">交易清單</button>
-      <button data-nav="va" class="nav-btn">₿ 虛擬資產</button>
+      <button data-nav="va" class="nav-btn inline-flex items-center gap-1.5"><span class="va-ico">₿</span>虛擬資產</button>
       <button data-nav="excl" class="nav-btn">排除分析</button>
       <button data-nav="rules" class="nav-btn">篩選規則</button>
       <button data-nav="sources" class="nav-btn">數據來源</button>
@@ -204,9 +204,10 @@
 
     <!-- ============ VIEW: 虛擬資產專區 ============ -->
     <section id="view-va" class="hidden space-y-5">
-      <div class="card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-amber-200/80 dark:border-amber-900/60 bg-gradient-to-r from-amber-50/70 via-white to-white dark:from-amber-950/30 dark:via-slate-900 dark:to-slate-900">
+      <div class="card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-emerald-200/80 dark:border-emerald-900/60 bg-gradient-to-r from-emerald-50/70 via-white to-white dark:from-emerald-950/30 dark:via-slate-900 dark:to-slate-900">
         <div class="space-y-1">
           <div class="flex items-center gap-2 flex-wrap">
+            <span class="w-7 h-7 rounded-xl bg-emerald-500 text-white grid place-items-center font-bold text-sm shadow-sm shrink-0">₿</span>
             <h2 class="text-lg font-bold">虛擬資產專區</h2>
             <span class="tag tag-va">₿ 虛擬資產</span>
             <span class="badge badge-reject">核心交易池硬性排除</span>
