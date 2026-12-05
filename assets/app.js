@@ -2321,12 +2321,199 @@
   }
 
   // =========================================================================
+  // 11.5 美股／港股／A 股官方交易月曆（過去 3 年 ～ 未來 3 年）
+  // =========================================================================
+  const calState = {
+    data: null,
+    promise: null,
+    year: new Date().getFullYear(),
+    month: new Date().getMonth() + 1,
+    market: 'all',
+  };
+  const CAL_MARKETS = [
+    { k: 'us', short: '美', name: '美股', ex: 'NYSE / NASDAQ' },
+    { k: 'hk', short: '港', name: '港股', ex: 'HKEX' },
+    { k: 'cn', short: 'A',  name: 'A股',  ex: 'SSE / SZSE' },
+  ];
+
+  async function loadCalendar() {
+    if (calState.data) return calState.data;
+    if (!calState.promise) {
+      calState.promise = fetch('data/calendar.json', { cache: 'no-cache' })
+        .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+        .then((j) => { calState.data = j; return j; });
+    }
+    return calState.promise;
+  }
+
+  function getCalDayStatus(cal, mkt, iso, year, dow) {
+    // dow: 0=Mon .. 4=Fri, 5=Sat, 6=Sun
+    if (dow >= 5) return { s: 'wknd', l: '週末休市' };
+    const maxY = cal.meta?.officialMaxYear?.[mkt] ?? 9999;
+    if (year > maxY) return { s: 'tbd', l: '待交易所官方公佈' };
+    const ev = cal[mkt]?.[iso];
+    if (ev) return ev; // { s: 'closed' | 'half', l: '...' }
+    return { s: 'open', l: '正常開市' };
+  }
+
+  async function renderCalendar() {
+    const grid = $('#cal-grid');
+    if (!grid) return;
+    if (!calState.data) {
+      grid.innerHTML = '<div class="col-span-7 py-16 text-center text-xs text-slate-400 bg-white dark:bg-[#11131a]">正在載入三大交易所官方交易月曆…</div>';
+      try {
+        await loadCalendar();
+      } catch (err) {
+        grid.innerHTML = `<div class="col-span-7 py-16 text-center text-xs text-rose-500 bg-white dark:bg-[#11131a]">交易月曆載入失敗（${esc(err.message)}）</div>`;
+        return;
+      }
+    }
+    const cal = calState.data;
+    const minY = cal.meta.startYear, maxY = cal.meta.endYear;
+    if (calState.year < minY) calState.year = minY;
+    if (calState.year > maxY) calState.year = maxY;
+
+    // 填充年份／月份下拉選單（僅初始化一次）
+    const ySel = $('#cal-year'), mSel = $('#cal-month');
+    if (ySel && !ySel.options.length) {
+      for (let y = minY; y <= maxY; y++) {
+        const opt = document.createElement('option');
+        opt.value = String(y);
+        opt.textContent = `${y} 年`;
+        ySel.appendChild(opt);
+      }
+    }
+    if (mSel && !mSel.options.length) {
+      for (let m = 1; m <= 12; m++) {
+        const opt = document.createElement('option');
+        opt.value = String(m);
+        opt.textContent = `${m} 月`;
+        mSel.appendChild(opt);
+      }
+    }
+    if (ySel) ySel.value = String(calState.year);
+    if (mSel) mSel.value = String(calState.month);
+    if ($('#cal-range-badge')) $('#cal-range-badge').textContent = `${minY} – ${maxY} · 過去 3 年 ～ 未來 3 年 · 自動更新`;
+    $$('[data-cal-mkt]').forEach((b) => b.classList.toggle('active', b.dataset.calMkt === calState.market));
+
+    // 今日三地開休市狀態卡
+    const now = new Date();
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const todayDow = (now.getDay() + 6) % 7; // Mon=0..Sun=6
+    const strip = $('#cal-today-strip');
+    if (strip) {
+      strip.innerHTML = CAL_MARKETS.map((m) => {
+        const st = getCalDayStatus(cal, m.k, todayIso, now.getFullYear(), todayDow);
+        const pillCls = st.s === 'open' ? 'cal-pill-open' : (st.s === 'half' ? 'cal-pill-half' : (st.s === 'tbd' ? 'cal-pill-tbd' : 'cal-pill-closed'));
+        const txt = st.s === 'open' ? '今日開市' : (st.s === 'half' ? '半日／提早' : (st.s === 'wknd' ? '週末休市' : (st.s === 'tbd' ? '待公佈' : '今日休市')));
+        return `<div class="metric text-center min-w-[84px]" title="${esc(st.l)}"><div class="k">${m.name}</div><div class="mt-1"><span class="cal-pill ${pillCls}">${txt}</span></div></div>`;
+      }).join('');
+    }
+
+    // 建構本月 Mon–Sun 日曆格
+    const Y = calState.year, M = calState.month;
+    const first = new Date(Y, M - 1, 1);
+    const startOffset = (first.getDay() + 6) % 7; // Mon=0..Sun=6
+    const daysInMonth = new Date(Y, M, 0).getDate();
+    const totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
+    const activeMkts = calState.market === 'all' ? CAL_MARKETS : CAL_MARKETS.filter((m) => m.k === calState.market);
+
+    const monthEvents = [];
+    const cells = [];
+    for (let i = 0; i < totalCells; i++) {
+      const dObj = new Date(Y, M - 1, 1 - startOffset + i);
+      const cy = dObj.getFullYear(), cm = dObj.getMonth() + 1, cd = dObj.getDate();
+      const inMonth = cm === M && cy === Y;
+      const dow = i % 7;
+      const isWknd = dow >= 5;
+      const iso = `${cy}-${String(cm).padStart(2, '0')}-${String(cd).padStart(2, '0')}`;
+      const isToday = iso === todayIso;
+
+      let pillsHtml = '';
+      if (!isWknd && inMonth) {
+        pillsHtml = activeMkts.map((m) => {
+          const st = getCalDayStatus(cal, m.k, iso, cy, dow);
+          if (st.s === 'closed' || st.s === 'half') {
+            monthEvents.push({ iso, day: cd, dow, market: m, status: st });
+          }
+          if (st.s === 'open') {
+            return `<span class="cal-pill cal-pill-open" title="${m.name}：正常開市">${m.short} 開</span>`;
+          }
+          if (st.s === 'half') {
+            return `<span class="cal-pill cal-pill-half" title="${m.name}：${esc(st.l)}">${m.short} 半日</span>`;
+          }
+          if (st.s === 'tbd') {
+            return `<span class="cal-pill cal-pill-tbd" title="${m.name}：${cy} 年交易所尚未公佈">${m.short} 待公佈</span>`;
+          }
+          return `<span class="cal-pill cal-pill-closed" title="${m.name}：${esc(st.l)}">${m.short} 休</span>`;
+        }).join('');
+      } else if (isWknd && inMonth) {
+        pillsHtml = '<span class="text-[10px] text-slate-400">休市</span>';
+      }
+
+      cells.push(`<div class="cal-cell ${isWknd ? 'cal-wknd' : ''} ${!inMonth ? 'cal-out' : ''} ${isToday ? 'cal-today' : ''}">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium tabular-nums ${isToday ? 'px-1.5 py-0.5 rounded-full bg-[#121317] text-white dark:bg-white dark:text-[#121317] text-[11px]' : (isWknd ? 'text-slate-400' : 'text-[#121317] dark:text-slate-200')}">${cd}</span>
+          ${isToday ? '<span class="text-[10px] font-medium text-blue-600 dark:text-blue-400">今天</span>' : ''}
+        </div>
+        <div class="mt-1.5 flex flex-wrap gap-1">${pillsHtml}</div>
+      </div>`);
+    }
+    grid.innerHTML = cells.join('');
+
+    // 右側：本月休市與半日市明細
+    const wkNames = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
+    $('#cal-events-title').textContent = `${Y} 年 ${M} 月 休市與半日市明細`;
+    $('#cal-events-cnt').textContent = monthEvents.length ? `共 ${monthEvents.length} 筆` : '全月無特別休市';
+    const evBox = $('#cal-month-events');
+    if (monthEvents.length) {
+      evBox.innerHTML = monthEvents.map((ev) => {
+        const pillCls = ev.status.s === 'half' ? 'cal-pill-half' : 'cal-pill-closed';
+        const stTxt = ev.status.s === 'half' ? '半日／提早' : '全天休市';
+        return `<div class="flex items-start justify-between gap-2.5 py-2 border-b border-slate-100 dark:border-white/10 last:border-0">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-mono font-semibold text-[#121317] dark:text-white">${ev.iso}</span>
+              <span class="text-[11px] text-slate-400">${wkNames[ev.dow]}</span>
+              <span class="cal-pill ${pillCls}">${ev.market.name} · ${stTxt}</span>
+            </div>
+            <div class="text-[#5f6368] dark:text-slate-400 mt-0.5">${esc(ev.status.l)}</div>
+          </div>
+        </div>`;
+      }).join('');
+    } else {
+      const cnMax = cal.meta?.officialMaxYear?.cn ?? 2026;
+      const tbdNote = (Y > cnMax && (calState.market === 'all' || calState.market === 'cn'))
+        ? `<div class="text-[11px] text-slate-400 mt-1">註：A 股 ${Y} 年官方節假日尚未公佈，交易所發佈後將由排程自動同步。</div>`
+        : '';
+      evBox.innerHTML = `<div class="py-6 text-center text-slate-400">本月平日皆為正常交易日${tbdNote}</div>`;
+    }
+
+    // 官方來源卡
+    const srcBox = $('#cal-sources');
+    if (srcBox && cal.meta?.sources) {
+      const maxM = cal.meta.officialMaxYear || {};
+      srcBox.innerHTML = cal.meta.sources.map((s, idx) => {
+        const mk = idx === 0 ? 'us' : (idx === 1 ? 'hk' : 'cn');
+        const cov = `${minY}–${maxM[mk] || maxY}`;
+        return `<div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-medium text-[#121317] dark:text-slate-200">${esc(s.market)}</div>
+            <a href="${esc(s.url)}" target="_blank" rel="noopener" class="text-[11px] text-brand hover:underline break-all">${esc(s.name)} ↗</a>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-[#f4f5f7] dark:bg-[#1a1d26] text-[10px] font-medium shrink-0">官方已覆蓋 ${cov}</span>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  // =========================================================================
   // 12. 導覽與事件綁定
   // =========================================================================
   function switchNav(nav) {
     state.nav = nav;
     $$('.row-tick-up, .row-tick-down').forEach((el) => el.classList.remove('row-tick-up', 'row-tick-down'));
-    ['list', 'hot', 'va', 'excl', 'rules', 'sources'].forEach((v) => $(`#view-${v}`).classList.toggle('hidden', v !== nav));
+    ['list', 'hot', 'va', 'cal', 'excl', 'rules', 'sources'].forEach((v) => $(`#view-${v}`).classList.toggle('hidden', v !== nav));
     const target = $(`#view-${nav}`);
     if (target) {
       target.classList.remove('view-enter');
@@ -2336,6 +2523,7 @@
     $$('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === nav));
     if (nav === 'hot') renderHotStocks();
     if (nav === 'va') renderVirtualAssets();
+    if (nav === 'cal') renderCalendar();
     if (nav === 'excl') renderExclusions();
   }
 
@@ -2593,6 +2781,31 @@
     $('#changelog-modal')?.addEventListener('click', (ev) => {
       if (ev.target.id === 'changelog-modal') closeChangelog();
     });
+
+    // 交易月曆控制項
+    const stepCalMonth = (delta) => {
+      let y = calState.year, m = calState.month + delta;
+      if (m < 1) { m = 12; y--; }
+      if (m > 12) { m = 1; y++; }
+      const minY = calState.data?.meta?.startYear ?? 2023;
+      const maxY = calState.data?.meta?.endYear ?? 2029;
+      if (y < minY || y > maxY) return;
+      calState.year = y; calState.month = m;
+      renderCalendar();
+    };
+    $('#cal-prev')?.addEventListener('click', () => stepCalMonth(-1));
+    $('#cal-next')?.addEventListener('click', () => stepCalMonth(1));
+    $('#cal-today')?.addEventListener('click', () => {
+      const n = new Date();
+      calState.year = n.getFullYear(); calState.month = n.getMonth() + 1;
+      renderCalendar();
+    });
+    $('#cal-year')?.addEventListener('change', (e) => { calState.year = Number(e.target.value); renderCalendar(); });
+    $('#cal-month')?.addEventListener('change', (e) => { calState.month = Number(e.target.value); renderCalendar(); });
+    $$('[data-cal-mkt]').forEach((b) => b.addEventListener('click', () => {
+      calState.market = b.dataset.calMkt;
+      renderCalendar();
+    }));
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { closeDrawer(); closeSheet(); closeRecalcModal(); closeChangelog(); }

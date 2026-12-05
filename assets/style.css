@@ -460,3 +460,40 @@ textarea.input { border-radius: 1rem; }
   70%  { background: rgb(37 99 235 / .08); box-shadow: 0 0 0 3px rgb(37 99 235 / .12); }
   100% { background: transparent; box-shadow: none; }
 }
+
+/* 三地官方交易月曆 */
+.cal-cell {
+  min-height: 86px;
+  padding: 6px 7px;
+  background: #ffffff;
+  transition: background-color .15s ease;
+}
+.dark .cal-cell { background: #11131a; }
+.cal-cell.cal-wknd { background: #fafafa; }
+.dark .cal-cell.cal-wknd { background: #0d0f15; }
+.cal-cell.cal-out { opacity: .35; }
+.cal-cell.cal-today {
+  box-shadow: inset 0 0 0 1.5px #121317;
+}
+.dark .cal-cell.cal-today {
+  box-shadow: inset 0 0 0 1.5px #ffffff;
+}
+.cal-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.cal-pill-open { background: #ecfdf5; color: #047857; }
+.dark .cal-pill-open { background: rgb(16 185 129 / .14); color: #6ee7b7; }
+.cal-pill-half { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+.dark .cal-pill-half { background: rgb(245 158 11 / .18); color: #fcd34d; border-color: rgb(245 158 11 / .35); }
+.cal-pill-closed { background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; }
+.dark .cal-pill-closed { background: rgb(244 63 94 / .18); color: #fda4af; border-color: rgb(244 63 94 / .35); }
+.cal-pill-tbd { background: #f4f5f7; color: #64748b; }
+.dark .cal-pill-tbd { background: rgb(148 163 184 / .12); color: #94a3b8; }

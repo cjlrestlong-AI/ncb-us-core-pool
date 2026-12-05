@@ -25,7 +25,7 @@
   </script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="assets/style.css?v=20261206b" />
+  <link rel="stylesheet" href="assets/style.css?v=20261206d" />
 </head>
 <body class="bg-white text-[#121317] dark:bg-[#090b10] dark:text-slate-100 min-h-screen flex flex-col antialiased">
 
@@ -44,6 +44,7 @@
         <button data-nav="list" class="nav-btn">交易清單</button>
         <button data-nav="hot" class="nav-btn inline-flex items-center gap-1.5"><img src="assets/img/icon-hot.svg" alt="" class="w-4 h-4 shrink-0" />熱門股票區</button>
         <button data-nav="va" class="nav-btn inline-flex items-center gap-1.5"><img src="assets/img/icon-va.svg" alt="" class="w-4 h-4 shrink-0" />虛擬資產</button>
+        <button data-nav="cal" class="nav-btn">交易月曆</button>
         <button data-nav="excl" class="nav-btn">排除分析</button>
         <button data-nav="rules" class="nav-btn">篩選規則</button>
         <button data-nav="sources" class="nav-btn">數據來源</button>
@@ -64,6 +65,7 @@
       <button data-nav="list" class="nav-btn">交易清單</button>
       <button data-nav="hot" class="nav-btn inline-flex items-center gap-1.5"><img src="assets/img/icon-hot.svg" alt="" class="w-3.5 h-3.5 shrink-0" />熱門股票區</button>
       <button data-nav="va" class="nav-btn inline-flex items-center gap-1.5"><img src="assets/img/icon-va.svg" alt="" class="w-3.5 h-3.5 shrink-0" />虛擬資產</button>
+      <button data-nav="cal" class="nav-btn">交易月曆</button>
       <button data-nav="excl" class="nav-btn">排除分析</button>
       <button data-nav="rules" class="nav-btn">篩選規則</button>
       <button data-nav="sources" class="nav-btn">數據來源</button>
@@ -423,6 +425,70 @@
       </div>
     </section>
 
+    <!-- ============ VIEW: 三地官方交易月曆 ============ -->
+    <section id="view-cal" class="hidden space-y-5">
+      <div class="card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-lg font-semibold tracking-tight">美股／港股／A 股 官方交易月曆</h2>
+            <span id="cal-range-badge" class="px-2.5 py-0.5 rounded-full bg-[#f4f5f7] dark:bg-[#1a1d26] text-[11px] font-medium text-[#5f6368] dark:text-slate-300">過去 3 年 ～ 未來 3 年 · 自動更新</span>
+          </div>
+          <p class="text-sm text-[#5f6368] dark:text-slate-400">依 NYSE／NASDAQ、港交所（HKEX）與深交所（SZSE）官方公佈節假日與半日市規則同步，每日由排程自動檢查最新年度公佈。</p>
+        </div>
+        <div id="cal-today-strip" class="grid grid-cols-3 gap-2 shrink-0"></div>
+      </div>
+
+      <!-- Calendar Controls -->
+      <div class="card p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="cal-prev" type="button" class="btn-ghost text-xs px-3 py-1.5">◀ 上月</button>
+          <select id="cal-year" class="select text-xs font-medium" aria-label="選擇年份"></select>
+          <select id="cal-month" class="select text-xs font-medium" aria-label="選擇月份"></select>
+          <button id="cal-next" type="button" class="btn-ghost text-xs px-3 py-1.5">下月 ▶</button>
+          <button id="cal-today" type="button" class="btn-primary text-xs px-3.5 py-1.5">回到本月</button>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <div class="seg" role="tablist" aria-label="市場篩選">
+            <button data-cal-mkt="all" class="seg-btn active">三地同屏</button>
+            <button data-cal-mkt="us" class="seg-btn">僅美股</button>
+            <button data-cal-mkt="hk" class="seg-btn">僅港股</button>
+            <button data-cal-mkt="cn" class="seg-btn">僅 A 股</button>
+          </div>
+          <div class="flex items-center gap-2 text-[11px] text-[#5f6368] dark:text-slate-400 pl-1">
+            <span class="cal-pill cal-pill-open">開市</span>
+            <span class="cal-pill cal-pill-half">半日／提早</span>
+            <span class="cal-pill cal-pill-closed">休市</span>
+            <span class="cal-pill cal-pill-tbd">待公佈</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Calendar Grid + Month Events -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <div class="xl:col-span-8 card overflow-hidden">
+          <div class="grid grid-cols-7 text-center text-[11px] font-medium text-[#5f6368] dark:text-slate-400 bg-[#f8f9fa] dark:bg-[#161922] border-b border-slate-200/70 dark:border-white/10">
+            <div class="py-2">週一</div><div class="py-2">週二</div><div class="py-2">週三</div><div class="py-2">週四</div><div class="py-2">週五</div><div class="py-2 text-slate-400">週六</div><div class="py-2 text-slate-400">週日</div>
+          </div>
+          <div id="cal-grid" class="grid grid-cols-7 gap-px bg-slate-200/70 dark:bg-white/10"></div>
+        </div>
+
+        <div class="xl:col-span-4 space-y-4">
+          <div class="card p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 id="cal-events-title" class="text-sm font-semibold">本月休市與半日市明細</h3>
+              <span id="cal-events-cnt" class="text-xs text-[#5f6368] dark:text-slate-400"></span>
+            </div>
+            <div id="cal-month-events" class="space-y-2 text-xs"></div>
+          </div>
+
+          <div class="card p-4 sm:p-5 space-y-2.5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">官方數據來源與覆蓋年份</h3>
+            <div id="cal-sources" class="space-y-2 text-xs text-[#5f6368] dark:text-slate-400"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ============ VIEW: 排除分析 ============ -->
     <section id="view-excl" class="hidden space-y-5">
       <div class="card p-5">
@@ -563,7 +629,7 @@
   </main>
 
   <footer class="border-t border-slate-200 dark:border-slate-800 py-5 text-center text-xs text-slate-500">
-    Nora-AI 美股核心交易池篩選器 · 數據僅供參考，不構成投資建議 · <button id="btn-changelog" type="button" class="text-slate-400 hover:text-[#121317] dark:hover:text-white underline decoration-slate-300 dark:decoration-slate-700 underline-offset-4 transition-colors"><span id="footer-ver">v2.6</span> 更新日誌</button>
+    Nora-AI 美股核心交易池篩選器 · 數據僅供參考，不構成投資建議 · <button id="btn-changelog" type="button" class="text-slate-400 hover:text-[#121317] dark:hover:text-white underline decoration-slate-300 dark:decoration-slate-700 underline-offset-4 transition-colors"><span id="footer-ver">v2.7</span> 更新日誌</button>
   </footer>
 
   <!-- ============ Params Sheet ============ -->
@@ -712,7 +778,7 @@
           <img src="assets/img/logo-mark-black-32.png" alt="" class="w-4 h-4 object-contain dark:hidden" />
           <img src="assets/img/logo-mark-32.png" alt="" class="w-4 h-4 object-contain hidden dark:block" />
           <h3 class="text-sm font-semibold tracking-tight">版本說明與演進時間軸</h3>
-          <span id="changelog-cur" class="px-2 py-0.5 rounded-full bg-[#f4f5f7] dark:bg-[#1a1d26] text-[11px] font-medium text-[#5f6368] dark:text-slate-300">v2.6</span>
+          <span id="changelog-cur" class="px-2 py-0.5 rounded-full bg-[#f4f5f7] dark:bg-[#1a1d26] text-[11px] font-medium text-[#5f6368] dark:text-slate-300">v2.7</span>
         </div>
         <button id="btn-close-changelog" type="button" class="btn-icon" aria-label="關閉"><svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
@@ -720,6 +786,6 @@
     </div>
   </div>
 
-  <script src="assets/app.js?v=20261206c"></script>
+  <script src="assets/app.js?v=20261206d"></script>
 </body>
 </html>
