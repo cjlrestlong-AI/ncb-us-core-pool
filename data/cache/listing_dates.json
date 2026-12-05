@@ -4142,5 +4142,235 @@
  },
  "AFRI": {
   "date": "2021-02-05"
+ },
+ "CMCL": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "AVT": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "CHDN": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "AG": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "VMD": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "BRBS": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "KDK": {
+  "date": "2023-06-12"
+ },
+ "HY": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "FRPH": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "QSPC": {
+  "date": "2026-11-24"
+ },
+ "LZM": {
+  "date": "2021-12-13"
+ },
+ "BGS": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "AUXX": {
+  "date": "2025-09-04"
+ },
+ "ALOY": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "CPS": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "CAL": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "GTE": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "DRUG": {
+  "date": "2021-03-22"
+ },
+ "MCI": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "POWW": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "ADUR": {
+  "date": "2024-08-20"
+ },
+ "COSO": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "ITRG": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "JMSB": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "FTW": {
+  "date": "2024-09-27"
+ },
+ "GCO": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "BMM": {
+  "date": "2025-03-14"
+ },
+ "AIOT": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "KINS": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "MKTW": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "CDZI": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "SMRT": {
+  "date": "2021-02-05"
+ },
+ "CYPH": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "TMQ": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "FRAF": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "SMTI": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "FWDI": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "SHOE": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "IMSR": {
+  "date": "2024-10-10"
+ },
+ "AOUT": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "TBCH": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "GLAS": {
+  "date": "2021-07-06"
+ },
+ "DGXX": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "LE": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "DDD": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "WQEY": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "CAPR": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "TSSI": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "GIXI": {
+  "date": "2026-09-02"
+ },
+ "SMX": {
+  "date": "2023-03-08"
+ },
+ "BOT": {
+  "date": "2026-05-11"
+ },
+ "USDE": {
+  "date": "2022-01-21"
+ },
+ "QXL": {
+  "date": "2025-03-14"
+ },
+ "DXYZ": {
+  "date": "2024-03-26"
+ },
+ "BF.B": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "CYAB": {
+  "date": "2023-05-15"
+ },
+ "BF.A": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "MSDL": {
+  "date": "2024-01-24"
+ },
+ "HEI.A": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "BN": {
+  "date": "2026-12-03"
+ },
+ "BPRE": {
+  "date": "2025-12-16"
+ },
+ "GOF": {
+  "date": null,
+  "olderThan": "2020-12-06"
+ },
+ "VCX": {
+  "date": "2025-04-15"
  }
 }
