@@ -1434,7 +1434,26 @@
     el.classList.add(cls);
   }
 
-  function animatePriceWheel(el, oldTxt, newTxt, dir) {
+  function getUsMarketSession() {
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/New_York',
+        weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
+      }).formatToParts(new Date());
+      const get = (t) => parts.find((p) => p.type === t)?.value || '';
+      const wd = get('weekday');
+      if (wd === 'Sat' || wd === 'Sun') return { code: 'closed', label: '美股已收市（休市）' };
+      const mins = Number(get('hour')) * 60 + Number(get('minute'));
+      if (mins >= 570 && mins < 960) return { code: 'open', label: '即時自動更新 · 盤中' };
+      if (mins >= 240 && mins < 570) return { code: 'ext', label: '即時自動更新 · 盤前' };
+      if (mins >= 960 && mins < 1200) return { code: 'ext', label: '即時自動更新 · 盤後' };
+      return { code: 'closed', label: '美股已收市（最新收盤價）' };
+    } catch {
+      return { code: 'open', label: '即時自動更新' };
+    }
+  }
+
+  function animatePriceWheel(el, oldTxt, newTxt) {
     if (!el) return;
     if (el._flapTimer) { clearTimeout(el._flapTimer); el._flapTimer = null; }
     if (!oldTxt || oldTxt === newTxt || oldTxt === '—') {
@@ -1447,12 +1466,11 @@
       return;
     }
 
-    // 右對齊比對，只滾動有變動的數字位數，並滾過所有中間數字（例如 1→2→3→...→9）
+    // 右對齊比對，慢速逐格滾過中間數字（如 1→2→3→...→9），保持純色不帶漲跌染色
     const maxLen = Math.max(oldTxt.length, newTxt.length);
     const padOld = oldTxt.padStart(maxLen, ' ');
     const padNew = newTxt.padStart(maxLen, ' ');
-    const dirCls = dir > 0 ? 'tick-up' : (dir < 0 ? 'tick-down' : '');
-    let maxDur = 360;
+    let maxDur = 550;
     let wheelIdx = 0;
 
     const wrap = document.createElement('span');
@@ -1473,17 +1491,17 @@
         seq.push(d1);
 
         const steps = seq.length - 1;
-        const dur = 240 + steps * 48; // 1→9 共 8 步約 624ms，清晰呈現輪盤滾過 2..8
-        const delay = wheelIdx * 28;
+        const dur = 480 + steps * 115; // 慢速輪滑：1→9 共 8 格約 1.4 秒，清楚看見 2..8 依序滾上
+        const delay = wheelIdx * 70;
         wheelIdx++;
         if (dur + delay > maxDur) maxDur = dur + delay;
 
         const wheel = document.createElement('span');
-        wheel.className = `flap-wheel ${dirCls}`;
+        wheel.className = 'flap-wheel';
         const strip = document.createElement('span');
         strip.className = 'flap-strip';
         strip.style.transform = 'translateY(0em)';
-        strip.style.transition = `transform ${dur}ms cubic-bezier(.22, 1, .36, 1) ${delay}ms`;
+        strip.style.transition = `transform ${dur}ms cubic-bezier(.25, .85, .35, 1) ${delay}ms`;
         strip.innerHTML = seq.map((n) => `<span>${n}</span>`).join('');
         wheel.appendChild(strip);
         wrap.appendChild(wheel);
@@ -1509,11 +1527,12 @@
     el._flapTimer = setTimeout(() => {
       el.textContent = newTxt;
       el._flapTimer = null;
-    }, maxDur + 420);
+    }, maxDur + 500);
   }
 
   function applyLiveQuotePatch(qMap, orderedSyms) {
     const list = orderedSyms && orderedSyms.length ? orderedSyms : Object.keys(qMap);
+    const sess = getUsMarketSession();
     let cascadeIdx = 0;
 
     list.forEach((sym) => {
@@ -1542,7 +1561,7 @@
       setTimeout(() => {
         const sel = CSS.escape ? CSS.escape(sym) : sym.replace(/"/g, '\\"');
         document.querySelectorAll(`[data-px-val="${sel}"]`).forEach((el) => {
-          animatePriceWheel(el, oldTxt, newTxt, dir);
+          animatePriceWheel(el, oldTxt, newTxt);
         });
         document.querySelectorAll(`[data-chg-val="${sel}"]`).forEach((el) => {
           el.className = `text-xs ${(next.chg ?? 0) >= 0 ? 'up' : 'down'}`;
@@ -1553,10 +1572,12 @@
         if (state.drawerSym === sym) {
           const dp = $('#d-price');
           const dc = $('#d-chg');
-          animatePriceWheel(dp, oldTxt, newTxt, dir);
+          animatePriceWheel(dp, oldTxt, newTxt);
           dc.textContent = fmtChg(next.chg);
           dc.className = `text-sm font-semibold tabular-nums ${(next.chg ?? 0) >= 0 ? 'up' : 'down'}`;
-          $('#d-asof').textContent = `盤中即時 ${new Date().toLocaleTimeString('zh-Hant', { hour12: false })}`;
+          $('#d-asof').textContent = sess.code === 'closed'
+            ? '美股已收市 · 最新收盤價'
+            : `盤中即時 ${new Date().toLocaleTimeString('zh-Hant', { hour12: false })}`;
         }
       }, delayMs);
     });
@@ -1578,11 +1599,18 @@
   function updateLiveButtonUi() {
     const dot = $('#live-dot');
     const lbl = $('#live-label');
-    if (dot) dot.classList.toggle('paused', !state.autoLive);
-    if (lbl) lbl.textContent = state.autoLive ? '即時自動更新' : '自動更新已暫停';
+    const sess = getUsMarketSession();
+    if (dot) {
+      dot.classList.remove('paused', 'ext', 'closed');
+      if (!state.autoLive) dot.classList.add('paused');
+      else if (sess.code === 'ext') dot.classList.add('ext');
+      else if (sess.code === 'closed') dot.classList.add('closed');
+    }
+    if (lbl) lbl.textContent = state.autoLive ? sess.label : '自動更新已暫停';
   }
 
   async function refreshLivePage(silent = true) {
+    updateLiveButtonUi();
     if (state.liveBusy || document.hidden) return;
     const syms = getVisibleLiveSymbols();
     if (!syms.length) return;
