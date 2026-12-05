@@ -1224,7 +1224,7 @@
 
     const m = state.meta;
     if (!m) return;
-    $('#src-stamp').innerHTML = `<div class="font-semibold">資料日期：${esc(m.asOf)}</div><div class="text-xs text-slate-400">更新於 ${new Date(m.generatedAt).toLocaleString('zh-Hant')}</div>`;
+    $('#src-stamp').innerHTML = `<div class="font-semibold">美股收盤基準日：${esc(m.asOf)} <span class="text-xs font-normal text-slate-500">（美東時間，行情與 30 日 K 線以此日為準）</span></div><div class="text-xs text-slate-400 mt-0.5">腳本最近抓取：${new Date(m.generatedAt).toLocaleString('zh-Hant')}（本機時區）</div>`;
     $('#src-counts').innerHTML = [
       ['全市場名冊', m.counts.total.toLocaleString()],
       ['股票', m.counts.stocks.toLocaleString()],
@@ -1232,7 +1232,16 @@
       ['含 30 日真實行情', m.counts.withBars.toLocaleString()],
       ['已掃描 SEC 8-K', m.counts.secChecked.toLocaleString()],
     ].map(([k, v]) => `<div class="metric"><div class="k">${k}</div><div class="v text-lg">${v}</div></div>`).join('');
-    $('#src-table').innerHTML = `<thead><tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 text-left"><th class="py-2">來源</th><th class="py-2">提供欄位</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${(m.sources || []).map((s) => `<tr><td class="py-2.5 font-medium"><a href="${esc(s.url)}" target="_blank" rel="noopener" class="text-brand hover:underline">${esc(s.name)} ↗</a></td><td class="py-2.5 text-slate-600 dark:text-slate-400">${esc(s.use)}</td></tr>`).join('')}</tbody>`;
+    const extraSources = [
+      { name: 'StockAnalysis ETF Screener API', use: '批次抓取全量 ETF 資產規模 (AUM)、分類、資產類別與成立日（免 Key）', url: 'https://stockanalysis.com/etf/screener/' },
+      { name: 'Nasdaq ETF Summary API（備援）', use: '針對 StockAnalysis 未收錄或缺失 AUM 的 ETF／ETV，補抓官方 TotalAssets 資產規模', url: 'https://www.nasdaq.com/market-activity/funds-and-etfs' },
+      { name: '騰訊財經盤中即時報價 (JSONP)', use: '點擊「盤中即時價」時即時刷新本頁美股顯示股價與漲跌幅（免 Key）', url: 'https://gu.qq.com/' },
+    ];
+    const allSources = [...(m.sources || [])];
+    for (const es of extraSources) {
+      if (!allSources.some((s) => s.name === es.name)) allSources.push(es);
+    }
+    $('#src-table').innerHTML = `<thead><tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 text-left"><th class="py-2">來源</th><th class="py-2">提供欄位</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${allSources.map((s) => `<tr><td class="py-2.5 font-medium"><a href="${esc(s.url)}" target="_blank" rel="noopener" class="text-brand hover:underline">${esc(s.name)} ↗</a></td><td class="py-2.5 text-slate-600 dark:text-slate-400">${esc(s.use)}</td></tr>`).join('')}</tbody>`;
   }
 
   // =========================================================================
@@ -1525,7 +1534,7 @@
       const json = await resp.json();
       state.meta = json.meta;
       state.items = json.items || [];
-      $('#data-stamp').textContent = `全市場 ${state.items.length.toLocaleString()} 檔 · 資料日 ${state.meta.asOf}（每日自動更新）`;
+      $('#data-stamp').textContent = `全市場 ${state.items.length.toLocaleString()} 檔 · 美股收盤基準日 ${state.meta.asOf}（美東）`;
       evaluateAll();
       applyFilters();
       renderRulesAndSources();

@@ -835,10 +835,12 @@ def main() -> int:
         "sources": [
             {"name": "Nasdaq Trader 證券目錄", "use": "交易所、ETF 標記、測試股、Nasdaq 財務狀態", "url": "https://www.nasdaqtrader.com/trader.aspx?id=symboldirdefs"},
             {"name": "Nasdaq Screener API", "use": "全量股票市值、價格、IPO 年份、產業", "url": "https://www.nasdaq.com/market-activity/stocks/screener"},
-            {"name": "Nasdaq 歷史行情 API", "use": "近 30 交易日真實 OHLCV、首個交易日", "url": "https://www.nasdaq.com/market-activity/quotes/historical"},
+            {"name": "Nasdaq 歷史行情 API", "use": "近 30 交易日真實 OHLCV（計算每日成交額與 30 日均額）、首個交易日", "url": "https://www.nasdaq.com/market-activity/quotes/historical"},
             {"name": "SEC EDGAR", "use": "CIK、近 12 個月 8-K（1.03 / 3.01 / 4.01 / 4.02）、SIC", "url": "https://www.sec.gov/edgar/search/"},
             {"name": "Nasdaq 拆股日曆", "use": "近期拆股與反向拆股（每日累積）", "url": "https://www.nasdaq.com/market-activity/stock-splits"},
-            {"name": "StockAnalysis", "use": "個股精準 IPO 日、最近一次拆股；ETF 成立日與 AUM", "url": "https://stockanalysis.com/"},
+            {"name": "StockAnalysis 個股／ETF 頁面", "use": "個股精準 IPO 日、最近一次拆股；單檔 ETF 成立日與 AUM 補缺", "url": "https://stockanalysis.com/"},
+            {"name": "StockAnalysis ETF Screener API", "use": "批次抓取全量 ETF 資產規模 (AUM)、分類、資產類別與成立日", "url": "https://stockanalysis.com/etf/screener/"},
+            {"name": "Nasdaq ETF Summary API（備援）", "use": "針對 StockAnalysis 未收錄或缺失 AUM 的 ETF／ETV，補抓官方 TotalAssets 資產規模", "url": "https://www.nasdaq.com/market-activity/funds-and-etfs"},
         ],
     }
     save_json(os.path.join(DATA_DIR, "universe.json"), {"meta": meta, "items": items})
