@@ -1007,7 +1007,10 @@
     const chg = q ? q.chg : it.chg;
     $('#d-chg').textContent = fmtChg(chg);
     $('#d-chg').className = `text-sm font-semibold tabular-nums ${(chg ?? 0) >= 0 ? 'up' : 'down'}`;
-    $('#d-asof').textContent = q ? '盤中即時價' : `收盤 ${it.asof || state.meta?.asOf || ''}`;
+    const sess = getUsMarketSession();
+    $('#d-asof').textContent = q
+      ? (sess.code === 'closed' ? '美股已收市 · 最新收盤價' : (sess.code === 'ext' ? `${sess.label.replace('即時自動更新 · ', '')}報價` : '盤中即時價'))
+      : `收盤 ${it.asof || state.meta?.asOf || ''}`;
     $('#d-star').innerHTML = `<svg viewBox="0 0 24 24" class="w-5 h-5 ${e.held ? 'text-amber-500' : ''}" fill="${e.held ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1z"/></svg>`;
 
     // 結論條
