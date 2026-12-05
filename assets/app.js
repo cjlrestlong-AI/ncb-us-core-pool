@@ -1267,6 +1267,7 @@
       const ctx = canvas.getContext('2d');
       ctx.scale(dpr, dpr);
       const W = rect.width, H = rect.height;
+      const dark = document.documentElement.classList.contains('dark');
       const padL = 8, padR = 64, padT = 10, padB = 18;
       const chartH = (H - padT - padB) * 0.64;
       const volTop = padT + chartH + 14;
@@ -1278,9 +1279,9 @@
       const span = hiP - lo || 1;
       const yOf = (v) => padT + ((hiP - v) / span) * chartH;
 
-      // 價格格線（永久曜石黑底色）
-      ctx.strokeStyle = 'rgba(148,163,184,0.14)';
-      ctx.fillStyle = '#94a3b8';
+      // 價格格線（白天原色／夜間曜石黑）
+      ctx.strokeStyle = dark ? 'rgba(148,163,184,0.14)' : 'rgba(15,23,42,0.06)';
+      ctx.fillStyle = dark ? '#94a3b8' : '#64748b';
       ctx.font = '10px Inter, sans-serif';
       ctx.textAlign = 'left';
       for (let i = 0; i <= 3; i++) {
@@ -1291,9 +1292,9 @@
       }
 
       // 成交額區分隔線與刻度標籤
-      ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+      ctx.strokeStyle = dark ? 'rgba(148,163,184,0.16)' : 'rgba(15,23,42,0.08)';
       ctx.beginPath(); ctx.moveTo(padL, volTop); ctx.lineTo(W - padR, volTop); ctx.stroke();
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = dark ? '#94a3b8' : '#64748b';
       ctx.textAlign = 'left';
       ctx.fillText(fmtDv(maxDv), W - padR + 4, volTop + 6);
       ctx.fillText('成交額', padL, volTop - 3);
@@ -1307,7 +1308,7 @@
         const up = c >= o;
         const col = up ? '#10b981' : '#f43f5e';
         if (i === hi) {
-          ctx.fillStyle = 'rgba(148,163,184,0.16)';
+          ctx.fillStyle = dark ? 'rgba(148,163,184,0.16)' : 'rgba(26,115,232,0.08)';
           ctx.fillRect(cx - step / 2, padT, step, H - padT - padB);
         }
         // 影線
@@ -1326,7 +1327,7 @@
         ctx.fillRect(cx - bw / 2, volTop + volH - vh, bw, Math.max(1, vh));
         // X 軸日期
         if (i === 0 || i === Math.floor(bars.length / 2) || i === bars.length - 1) {
-          ctx.fillStyle = '#94a3b8';
+          ctx.fillStyle = dark ? '#94a3b8' : '#64748b';
           ctx.textAlign = i === 0 ? 'left' : (i === bars.length - 1 ? 'right' : 'center');
           ctx.fillText(d, cx, H - 3);
         }
@@ -1335,12 +1336,12 @@
       // 30 日均成交額虛線
       const avgY = volTop + volH - (avgDv / maxDv) * volH;
       ctx.save();
-      ctx.strokeStyle = 'rgba(251,191,36,0.75)';
+      ctx.strokeStyle = dark ? 'rgba(251,191,36,0.75)' : 'rgba(217,119,6,0.65)';
       ctx.setLineDash([3, 3]);
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(padL, avgY); ctx.lineTo(W - padR, avgY); ctx.stroke();
       ctx.restore();
-      ctx.fillStyle = '#fbbf24';
+      ctx.fillStyle = dark ? '#fbbf24' : '#b45309';
       ctx.textAlign = 'left';
       ctx.fillText(`均${fmtDv(avgDv)}`, W - padR + 4, Math.min(H - padB - 2, Math.max(volTop + 15, avgY + 3)));
 
@@ -1367,14 +1368,14 @@
       const pctCls = (pct ?? 0) >= 0 ? 'up' : 'down';
       const wPct = Math.max(2, Math.round((dv / maxDv) * 100));
       const barCls = c >= o ? 'bg-emerald-500/80' : 'bg-rose-500/80';
-      return `<tr data-bar-idx="${i}" class="hover:bg-white/5 transition-colors">
-        <td class="py-1.5 pr-2 font-mono text-slate-300 whitespace-nowrap">${esc(d)}</td>
-        <td class="py-1.5 px-2 text-right font-medium text-white tabular-nums">${fmtPrice(c)}</td>
+      return `<tr data-bar-idx="${i}" class="hover:bg-slate-50 dark:hover:bg-white/5 transition-colors">
+        <td class="py-1.5 pr-2 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">${esc(d)}</td>
+        <td class="py-1.5 px-2 text-right font-medium text-slate-900 dark:text-white tabular-nums">${fmtPrice(c)}</td>
         <td class="py-1.5 px-2 text-right tabular-nums ${pctCls}">${pct != null ? fmtChg(pct) : '—'}</td>
-        <td class="py-1.5 px-2 text-right text-slate-400 tabular-nums whitespace-nowrap">${(v / 1e4).toFixed(0)}萬</td>
-        <td class="py-1.5 pl-2 text-right font-semibold text-slate-100 tabular-nums whitespace-nowrap">
+        <td class="py-1.5 px-2 text-right text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">${(v / 1e4).toFixed(0)}萬</td>
+        <td class="py-1.5 pl-2 text-right font-semibold text-slate-800 dark:text-slate-100 tabular-nums whitespace-nowrap">
           <div class="inline-flex items-center justify-end gap-2 w-full">
-            <span class="hidden sm:inline-block w-14 h-1.5 rounded-full bg-white/10 overflow-hidden"><span class="block h-full rounded-full ${barCls}" style="width:${wPct}%"></span></span>
+            <span class="hidden sm:inline-block w-14 h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden"><span class="block h-full rounded-full ${barCls}" style="width:${wPct}%"></span></span>
             <span>${fmtDv(dv)}</span>
           </div>
         </td>
@@ -1383,12 +1384,12 @@
 
     dailyBox.innerHTML = `
       <div class="flex items-center justify-between gap-2 flex-wrap mb-2">
-        <span class="text-xs font-semibold text-white">每日成交額明細（${bars.length} 個交易日）</span>
-        <span class="text-[11px] text-slate-400 tabular-nums">均額 <strong class="text-slate-100">${fmtDv(avgDv)}</strong> · 最高 ${fmtDv(maxDv)} · 最低 ${fmtDv(minDv)}</span>
+        <span class="text-xs font-semibold text-slate-800 dark:text-white">每日成交額明細（${bars.length} 個交易日）</span>
+        <span class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">均額 <strong class="text-slate-700 dark:text-slate-100">${fmtDv(avgDv)}</strong> · 最高 ${fmtDv(maxDv)} · 最低 ${fmtDv(minDv)}</span>
       </div>
       <div class="max-h-56 overflow-y-auto">
         <table class="w-full text-xs">
-          <thead class="sticky top-0 bg-[#0b0d14] text-[11px] text-slate-400 border-b border-white/10">
+          <thead class="sticky top-0 bg-white dark:bg-[#0b0d14] text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-white/10">
             <tr>
               <th class="py-1.5 pr-2 text-left font-medium">日期</th>
               <th class="py-1.5 px-2 text-right font-medium">收盤價</th>
@@ -1397,7 +1398,7 @@
               <th class="py-1.5 pl-2 text-right font-medium">當日成交額</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-white/10">${rowsHtml}</tbody>
+          <tbody class="divide-y divide-slate-100 dark:divide-white/10">${rowsHtml}</tbody>
         </table>
       </div>`;
     dailyBox.classList.remove('hidden');
@@ -1955,6 +1956,9 @@
       const dark = document.documentElement.classList.toggle('dark');
       try { localStorage.setItem('nora_theme', dark ? 'dark' : 'light'); } catch {}
       if (state.nav === 'excl') renderExclusions();
+      if (state.drawerSym && state.barsCache && state.barsCache[state.drawerSym]?.length >= 2) {
+        renderCandleChart(state.barsCache[state.drawerSym]);
+      }
     });
     $('#btn-export').addEventListener('click', exportExcel);
     $('#btn-copy').addEventListener('click', copySymbols);
