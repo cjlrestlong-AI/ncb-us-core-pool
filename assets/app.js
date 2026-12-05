@@ -1,4 +1,4 @@
-/* NCB 美股核心交易池篩選器 — 前端主程式 */
+/* Nora-AI 美股核心交易池篩選器 — 前端主程式 */
 (() => {
   'use strict';
 
@@ -19,7 +19,7 @@
 
   const PRESETS = {
     growth: {
-      name: 'NCB 成長版',
+      name: 'Nora-AI 成長版',
       minMcapB: 25,          // 個股市值 ≥ 25 億美元
       stockDvM: 15,          // 個股 30 日均成交額 ≥ 1,500 萬美元
       stockSvW: 0,           // 0 = 不限制股數（避免誤殺高價股）
@@ -130,22 +130,22 @@
   // =========================================================================
   function loadLocal() {
     try {
-      const h = JSON.parse(localStorage.getItem('ncb_holdings') || '[]');
+      const h = JSON.parse(localStorage.getItem('nora_holdings') || '[]');
       if (Array.isArray(h)) state.holdings = new Set(h);
-      const n = JSON.parse(localStorage.getItem('ncb_notes') || '{}');
+      const n = JSON.parse(localStorage.getItem('nora_notes') || '{}');
       if (n && typeof n === 'object') state.notes = n;
-      const savedPreset = localStorage.getItem('ncb_preset');
+      const savedPreset = localStorage.getItem('nora_preset');
       if (savedPreset && PRESETS[savedPreset]) state.preset = savedPreset;
-      const savedParams = JSON.parse(localStorage.getItem('ncb_params') || 'null');
+      const savedParams = JSON.parse(localStorage.getItem('nora_params') || 'null');
       state.params = { ...PRESETS[state.preset], ...(savedParams || {}) };
     } catch {}
   }
   function saveLocal() {
     try {
-      localStorage.setItem('ncb_holdings', JSON.stringify([...state.holdings]));
-      localStorage.setItem('ncb_notes', JSON.stringify(state.notes));
-      localStorage.setItem('ncb_preset', state.preset);
-      localStorage.setItem('ncb_params', JSON.stringify(state.params));
+      localStorage.setItem('nora_holdings', JSON.stringify([...state.holdings]));
+      localStorage.setItem('nora_notes', JSON.stringify(state.notes));
+      localStorage.setItem('nora_preset', state.preset);
+      localStorage.setItem('nora_params', JSON.stringify(state.params));
     } catch {}
   }
 
@@ -1402,7 +1402,7 @@
       ['高成交熱門豁免線', `≥ $${g.hotDvM}M / 日`, `≥ $${c.hotDvM}M / 日`],
       ['高收益債 ETF', '允許', '排除'],
     ];
-    $('#preset-table').innerHTML = `<thead><tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 text-left"><th class="py-2">項目</th><th class="py-2 text-emerald-700 dark:text-emerald-400">NCB 成長版（預設）</th><th class="py-2">藍籌保守版</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${rows.map((r) => `<tr><td class="py-2.5 font-medium">${r[0]}</td><td class="py-2.5 font-semibold text-emerald-700 dark:text-emerald-400">${r[1]}</td><td class="py-2.5">${r[2]}</td></tr>`).join('')}</tbody>`;
+    $('#preset-table').innerHTML = `<thead><tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 text-left"><th class="py-2">項目</th><th class="py-2 text-emerald-700 dark:text-emerald-400">Nora-AI 成長版（預設）</th><th class="py-2">藍籌保守版</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${rows.map((r) => `<tr><td class="py-2.5 font-medium">${r[0]}</td><td class="py-2.5 font-semibold text-emerald-700 dark:text-emerald-400">${r[1]}</td><td class="py-2.5">${r[2]}</td></tr>`).join('')}</tbody>`;
 
     const m = state.meta;
     if (!m) return;
@@ -1734,7 +1734,7 @@
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(active.filter((e) => e.decision === 'review').map(toRow)), '待覆核');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(active.filter((e) => e.isVa).map(toRow)), '虛擬資產專區');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(active.filter((e) => e.decision === 'reject' || e.decision === 'exit').map(toRow)), '已剔除與准出');
-    XLSX.writeFile(wb, `NCB美股核心交易池_${state.meta?.asOf || 'export'}.xlsx`);
+    XLSX.writeFile(wb, `Nora-AI美股核心交易池_${state.meta?.asOf || 'export'}.xlsx`);
     toast('已匯出 Excel（5 張工作表）', 'ok');
   }
 
@@ -1780,7 +1780,7 @@
     $$('.nav-btn').forEach((b) => b.addEventListener('click', () => switchNav(b.dataset.nav)));
     $('#btn-theme').addEventListener('click', () => {
       const dark = document.documentElement.classList.toggle('dark');
-      try { localStorage.setItem('ncb_theme', dark ? 'dark' : 'light'); } catch {}
+      try { localStorage.setItem('nora_theme', dark ? 'dark' : 'light'); } catch {}
       if (state.nav === 'excl') renderExclusions();
     });
     $('#btn-export').addEventListener('click', exportExcel);

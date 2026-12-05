@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-NCB 美股核心交易池 — 每日數據建置腳本（免 API Key）
+Nora-AI 美股核心交易池 — 每日數據建置腳本（免 API Key）
 
 由 GitHub Actions 每個交易日收盤後自動執行，輸出：
   data/universe.json   全量 NYSE / NASDAQ 股票與 ETF 的篩選所需欄位
@@ -42,7 +42,7 @@ BROWSER_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 )
-SEC_UA = os.environ.get("SEC_USER_AGENT", "NCBResearch research@ncbpool.org")
+SEC_UA = os.environ.get("SEC_USER_AGENT", "NoraAIResearch research@nora-ai.org")
 
 TODAY = dt.date.today()
 MAX_RUNTIME_SEC = int(os.environ.get("MAX_RUNTIME_SEC", "3000"))  # 50 分鐘保護

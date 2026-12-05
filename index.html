@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NCB 美股核心交易池篩選器</title>
-  <meta name="description" content="NCB 美股核心交易池篩選器：每日自動更新 NYSE / NASDAQ 全量真實行情，排除複雜公司行動，保留熱門成長股。" />
+  <title>Nora-AI 美股核心交易池篩選器</title>
+  <meta name="description" content="Nora-AI 美股核心交易池篩選器：每日自動更新 NYSE / NASDAQ 全量真實行情，排除複雜公司行動，保留熱門成長股。" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/img/logo-mark-32.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/img/logo-mark-192.png" />
   <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png" />
@@ -20,11 +20,11 @@
         colors: { brand: { DEFAULT: '#1a73e8', dark: '#1557b0', soft: '#e8f0fe', violet: '#7c4dff' } }
       } }
     };
-    try { if (localStorage.getItem('ncb_theme') === 'dark' || (!localStorage.getItem('ncb_theme') && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark'); } catch (e) {}
+    try { if (localStorage.getItem('nora_theme') === 'dark' || (!localStorage.getItem('nora_theme') && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark'); } catch (e) {}
   </script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="assets/style.css?v=20261205g" />
+  <link rel="stylesheet" href="assets/style.css?v=20261205j" />
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col antialiased">
 
@@ -36,7 +36,7 @@
       <div class="flex items-center gap-3 min-w-0">
         <img src="assets/img/logo-mark-192.png" alt="Nora-AI" class="w-9 h-9 rounded-xl shadow-sm shrink-0 object-contain" />
         <div class="min-w-0">
-          <h1 class="text-[15px] sm:text-base font-bold tracking-tight truncate">NCB 美股核心交易池</h1>
+          <h1 class="text-[15px] sm:text-base font-bold tracking-tight truncate">Nora-AI 美股核心交易池</h1>
           <p id="data-stamp" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">載入數據中…</p>
         </div>
       </div>
@@ -393,7 +393,7 @@
   </main>
 
   <footer class="border-t border-slate-200 dark:border-slate-800 py-5 text-center text-xs text-slate-500">
-    NCB 美股核心交易池篩選器 · 數據僅供參考，不構成投資建議 · <a class="hover:underline" href="https://github.com/cjlrestlong-AI/ncb-us-core-pool" target="_blank" rel="noopener">GitHub</a>
+    Nora-AI 美股核心交易池篩選器 · 數據僅供參考，不構成投資建議 · <a class="hover:underline" href="https://github.com/cjlrestlong-AI/nora-ai-us-core-pool" target="_blank" rel="noopener">GitHub</a>
   </footer>
 
   <!-- ============ Params Sheet ============ -->
@@ -472,6 +472,6 @@
     </div>
   </aside>
 
-  <script src="assets/app.js?v=20261205i"></script>
+  <script src="assets/app.js?v=20261205j"></script>
 </body>
 </html>
