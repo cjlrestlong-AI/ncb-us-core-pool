@@ -328,21 +328,24 @@
       rules.push({ id: 'rsplit', name: '24 個月反向拆股', status: it.rsChk ? 'pass' : 'info', detail: it.rsChk ? '無記錄' : '未查到拆股記錄' });
     }
 
-    // 6. 合規／退市／破產
+    // 6. 合規／退市／破產（1.03 破產、3.01 退市預警、Nasdaq 財務異常為硬性剔除；4.02 財報重編進待覆核）
     const k8 = it.k8 || {};
     const badComp = [];
-    if (it.fs) badComp.push(`Nasdaq 財務狀態：${it.fs}`);
-    if (k8.bk) badComp.push(`SEC 8-K 1.03 破產（${k8.bk}）`);
+    if (it.fs) badComp.push(`Nasdaq 財務異常：${it.fs}`);
+    if (k8.bk) badComp.push(`SEC 8-K 1.03 破產申請（${k8.bk}）`);
     if (k8.dl) badComp.push(`SEC 8-K 3.01 退市預警（${k8.dl}）`);
-    if (k8.rst) badComp.push(`SEC 8-K 4.02 財報重編（${k8.rst}）`);
     if (badComp.length) {
-      tags.push({ label: '合規預警', cls: 'tag-bad' });
+      tags.push({ label: '合規紅線', cls: 'tag-bad' });
       if (p.exclCompliance) {
-        hardFails.push({ id: 'compliance', label: '合規／退市異常', detail: badComp.join('；') });
+        hardFails.push({ id: 'compliance', label: '破產／退市／財務異常', detail: badComp.join('；') });
         rules.push({ id: 'compliance', name: 'SEC / 交易所合規', status: 'fail', hard: true, detail: badComp.join('；') });
       } else {
         rules.push({ id: 'compliance', name: 'SEC / 交易所合規', status: 'info', detail: `${badComp.join('；')}（已手動關閉排除）` });
       }
+    } else if (k8.rst) {
+      tags.push({ label: '財報重編', cls: 'tag-muted' });
+      warns.push({ id: 'restatement', label: '8-K 4.02 財報重編', detail: `SEC 8-K 4.02（${k8.rst}），需人工確認是否為技術性重分類` });
+      rules.push({ id: 'compliance', name: 'SEC / 交易所合規', status: 'warn', detail: `近 12 月曾發 SEC 8-K 4.02 財報重編（${k8.rst}），降為待覆核由人工確認` });
     } else if (k8.aud) {
       rules.push({ id: 'compliance', name: 'SEC / 交易所合規', status: 'pass', detail: `近 12 月曾更換會計師（SEC 8-K 4.01，${k8.aud}），屬常規揭露、允許准入` });
     } else {
@@ -856,6 +859,110 @@
     return state.barsPromise;
   }
 
+  function buildAiReviewGuide(e) {
+    const it = e.it;
+    const k8 = it.k8 || {};
+    const asOf = state.meta?.asOf || new Date().toISOString().slice(0, 10);
+    const hasHardComp = Boolean(it.fs || k8.bk || k8.dl);
+    const hasRst = Boolean(k8.rst);
+    if (!hasHardComp && !hasRst && e.decision !== 'review') return null;
+
+    let stance = 'caution'; // 'admit' | 'caution' | 'reject'
+    let stanceLabel = 'AI 初步建議：先人工核對再決策';
+    const reasons = [];
+    const glossary = [];
+    const steps = [];
+
+    if (hasHardComp) {
+      stance = 'reject';
+      stanceLabel = 'AI 初步建議：不建議納入（維持硬性剔除）';
+      if (k8.bk) glossary.push(`<strong>SEC 8-K 1.03 破產申請（${esc(k8.bk)}）</strong>：公司已向法院聲請破產保護或進入接管，普通股清償順位墊底、極大機率歸零。`);
+      if (k8.dl) glossary.push(`<strong>SEC 8-K 3.01 退市預警（${esc(k8.dl)}）</strong>：交易所已發紅牌警告未達掛牌標準，逾期未改善將強制下市轉粉單。`);
+      if (it.fs) glossary.push(`<strong>Nasdaq 財務異常（${esc(it.fs)}）</strong>：交易所官方名冊已標記為缺口、破產或延遲申報。`);
+      reasons.push('觸及真退市／歸零紅線，即使流動性高也不建議放行入池。');
+      steps.push('若你目前持有此標的，請依「no buy、可賣出」原則評估減倉，切勿加倉。');
+      steps.push('若要確認是否已解除警告，可點下方「SEC EDGAR ↗」查閱最新 8-K 是否已公告恢復合規（Regained Compliance）。');
+    } else if (hasRst) {
+      const mosAgo = monthsBetween(k8.rst, asOf);
+      const mcYi = it.mc != null ? it.mc / 1e8 : 0;
+      const dvM = it.dv != null ? it.dv / 1e6 : 0;
+      const t30 = e.trend30;
+      glossary.push(`<strong>SEC 8-K 4.02 財報重編（${esc(k8.rst)}）</strong>：公司公告先前財報有重大更正（Big R 重編），提醒暫勿參考舊報表；<strong>不等於財務造假</strong>，也可能是無關現金流的技術性會計調整（如稅務／權證重分類）。`);
+
+      const isLargeLiquid = mcYi >= 50 && dvM >= 50;
+      const isSettled = mosAgo != null && mosAgo >= 4;
+      const isCrashing = t30 != null && t30 <= -20;
+
+      if (isLargeLiquid && isSettled && !isCrashing) {
+        stance = 'admit';
+        stanceLabel = 'AI 初步建議：傾向納入（快速核對補件即可放行）';
+        reasons.push(`大型高流動性標的（市值 ${fmtSize(it.mc)}、30 日均額 ${fmtDv(it.dv)}），機構覆蓋度高。`);
+        reasons.push(`距離 4.02 公告（${k8.rst}）已過約 ${mosAgo} 個月，且無伴隨退市預警或 Nasdaq 財務異常。`);
+        if (t30 != null) reasons.push(`近 30 日走勢 ${fmtChg(t30)}，未出現恐慌性崩跌。`);
+      } else if (mcYi < 15 || isCrashing) {
+        stance = 'reject';
+        stanceLabel = 'AI 初步建議：傾向不納入（小盤或重挫，須防內控風險）';
+        if (mcYi < 15) reasons.push(`市值偏小（${fmtSize(it.mc)}），小盤股發生 Big R 重編的內控與訴訟風險明顯較高。`);
+        if (isCrashing) reasons.push(`近 30 日下跌 ${fmtChg(t30)}，市場尚未消化負面不確定性。`);
+      } else {
+        stance = 'caution';
+        stanceLabel = 'AI 初步建議：先人工核對 8-K 原文再決策';
+        reasons.push(mosAgo != null && mosAgo < 4 ? `距離 4.02 公告（${k8.rst}）僅約 ${mosAgo} 個月，屬於近期事件，須確認是否已補交修正財報。` : `屬於中大型股（市值 ${fmtSize(it.mc)}），需確認重編是否涉及核心營收。`);
+      }
+
+      steps.push(`點下方「SEC EDGAR ↗」打開 ${k8.rst} 前後的 8-K（Item 4.02），確認是否僅為非現金／稅務／分類調整，而非營收灌水。`);
+      steps.push('確認 EDGAR 後續是否已補交修正版 10-K/A 或 10-Q/A 並恢復正常申報。');
+      steps.push('確認近 30 日無伴隨高管集體離職、SEC 調查或集體訴訟，再將你的最終決定寫入下方備註。');
+    } else if (e.decision === 'review') {
+      const warnIds = new Set(e.warns.map((w) => w.id));
+      if (e.rescued) {
+        stance = 'admit';
+        stanceLabel = 'AI 初步建議：傾向納入（無硬傷的熱門高流動性標的）';
+        reasons.push(`無任何硬性合規／拆股／結構風險，僅軟門檻（${e.softFails.map((x) => x.label).join('、')}）未達標。`);
+        reasons.push(`市場關注度與流動性高（30 日均額 ${fmtDv(it.dv)}），符合不錯殺原則。`);
+        steps.push('點下方「Yahoo Finance ↗」確認近期無突發利空或大幅增發稀釋。');
+        steps.push('若公司基本面與流動性符合你的風格，即可決策放行納入。');
+      } else if (warnIds.has('nd1')) {
+        stance = 'caution';
+        stanceLabel = 'AI 初步建議：先核對近月均量再決定是否納入';
+        reasons.push('目前僅有單日成交額估算，尚未累積完整 30 日歷史日線，須防單日消息面爆量。');
+        steps.push('點下方「Yahoo Finance ↗」或「Nasdaq ↗」確認近 1 個月每日成交額是否穩定達標。');
+      } else if (warnIds.has('aum') || warnIds.has('mcap') || warnIds.has('dv') || warnIds.has('price') || warnIds.has('sv')) {
+        const hasMissing = e.warns.some((w) => w.label.includes('缺失'));
+        stance = hasMissing ? 'caution' : 'admit';
+        stanceLabel = hasMissing ? 'AI 初步建議：先補查缺失指標再決策' : 'AI 初步建議：傾向納入（僅略低於門檻 5% 緩衝帶內）';
+        reasons.push(hasMissing ? `有部分量化指標缺漏（${e.warns.map((w) => w.label).join('、')}），需外部核對。` : `所有硬性規則均通過，僅 ${e.warns.map((w) => w.label).join('、')} 略低於門檻 5% 以內。`);
+        steps.push('點下方「StockAnalysis ↗」或「Nasdaq ↗」核對最新市值／AUM 與近 30 日成交額後決定是否放行。');
+      } else {
+        stance = 'caution';
+        stanceLabel = 'AI 初步建議：人工確認後決策';
+        reasons.push(`待覆核項目：${e.warns.map((w) => w.label).join('、')}。`);
+        steps.push('點擊下方外部連結快速核對後，將決策記錄於備註欄。');
+      }
+    }
+
+    const badgeStyle = {
+      admit: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200',
+      caution: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200',
+      reject: 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200',
+    }[stance];
+
+    const html = `
+      <div class="rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/25 p-4 space-y-3 text-xs leading-relaxed">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="font-bold text-indigo-900 dark:text-indigo-200">🤖 AI 覆核方案與決策建議</span>
+          <span class="px-2.5 py-0.5 rounded-full font-semibold ${badgeStyle}">${esc(stanceLabel)}</span>
+        </div>
+        ${glossary.length ? `<div class="space-y-1 text-slate-700 dark:text-slate-300 bg-white/75 dark:bg-slate-900/60 rounded-xl p-2.5 border border-slate-200/70 dark:border-slate-800">${glossary.map((g) => `<div>${g}</div>`).join('')}</div>` : ''}
+        ${reasons.length ? `<div><div class="font-semibold text-slate-700 dark:text-slate-200 mb-1">AI 判斷依據</div><ul class="list-disc pl-4 space-y-0.5 text-slate-600 dark:text-slate-300">${reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>` : ''}
+        ${steps.length ? `<div><div class="font-semibold text-slate-700 dark:text-slate-200 mb-1">後續人工審核方式（SOP）</div><ol class="list-decimal pl-4 space-y-0.5 text-slate-600 dark:text-slate-300">${steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></div>` : ''}
+      </div>`;
+
+    const decisionTxt = stance === 'admit' ? '建議放行納入' : (stance === 'reject' ? '建議維持剔除' : '待核對原文後決策');
+    const noteTemplate = `[${asOf} 覆核] ${it.s}｜觸發：${hasRst ? `SEC 8-K 4.02 財報重編(${k8.rst})` : (e.summary || '待覆核')}｜AI 建議：${decisionTxt}｜人工核對結果：`;
+    return { html, noteTemplate };
+  }
+
   function openDrawer(sym) {
     const e = state.evals.find((x) => x.it.s === sym);
     if (!e) return;
@@ -882,6 +989,30 @@
     };
     const [vCls, vTxt] = verdictMap[e.decision] || verdictMap.reject;
     $('#d-verdict').innerHTML = `<div class="rounded-2xl px-4 py-3 text-sm leading-relaxed ${vCls}">${esc(vTxt)}</div>`;
+
+    // AI 覆核輔助方案（針對待覆核標的與重大合規事件提供白話解釋＋初步建議＋人工審核 SOP）
+    const aiGuide = buildAiReviewGuide(e);
+    const aiBox = $('#d-ai-guide');
+    const fillBtn = $('#d-fill-note');
+    if (aiGuide) {
+      aiBox.innerHTML = aiGuide.html;
+      aiBox.classList.remove('hidden');
+      if (aiGuide.noteTemplate) {
+        fillBtn.classList.remove('hidden');
+        fillBtn.onclick = () => {
+          $('#d-note').value = aiGuide.noteTemplate;
+          state.notes[sym] = aiGuide.noteTemplate;
+          saveLocal();
+          toast('已填入 AI 覆核決策範本', 'ok');
+        };
+      } else {
+        fillBtn.classList.add('hidden');
+      }
+    } else {
+      aiBox.innerHTML = '';
+      aiBox.classList.add('hidden');
+      fillBtn.classList.add('hidden');
+    }
 
     // 核心指標
     $('#d-metrics').innerHTML = [
@@ -1116,7 +1247,7 @@
       { k: 'exclLevEtf', label: '排除槓桿／反向／VIX ETF 與 ETN', type: 'bool', hint: '排除 2x／3x、反向、波動率 ETF 與 ETN。' },
       { k: 'exclVirtualAsset', label: '排除虛擬資產個股與 ETF', type: 'bool', hint: '關閉後虛擬資產標的將重新參與核心池評分（仍保留於專區）。' },
       { k: 'exclRsplit', label: '排除反向拆股（近 24 月／即將生效）', type: 'bool', hint: '排除近期或已公告即將反向拆股的標的。' },
-      { k: 'exclCompliance', label: '排除合規／退市／破產異常', type: 'bool', hint: '排除 Nasdaq 財務異常與 SEC 8-K 破產／退市預警／財報重編。' },
+      { k: 'exclCompliance', label: '排除破產／退市／財務異常', type: 'bool', hint: '排除 Nasdaq 財務異常、SEC 8-K 1.03 破產與 3.01 退市預警（4.02 財報重編改入待覆核）。' },
     ]},
     { group: '② 股票量化門檻', items: [
       { k: 'minMcapB', label: '市值下限', unit: '億美元', min: 0, max: 5000, step: 5 },
