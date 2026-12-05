@@ -177,19 +177,19 @@ html, body { font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, san
   100% { background-image: linear-gradient(90deg, transparent 0%, transparent 50%); box-shadow: inset 3px 0 0 transparent; }
 }
 
-/* 水錶滾輪式數字捲動（慢速逐格滾過中間數字，無中線、純色不染色） */
-.flap-wrap { display: inline-flex; align-items: baseline; font-variant-numeric: tabular-nums; }
-.flap-static { display: inline-block; line-height: 1.25em; }
+/* 水錶滾輪式數字捲動（固定 1.4em 等高基線，滾動結束零跳動） */
+[data-px-val] { line-height: 1.4em; min-height: 1.4em; }
+.flap-wrap { display: inline-flex; align-items: center; height: 1.4em; line-height: 1.4em; font-variant-numeric: tabular-nums; vertical-align: top; }
+.flap-static { display: inline-block; height: 1.4em; line-height: 1.4em; }
 .flap-wheel {
   position: relative;
   display: inline-block;
-  height: 1.25em;
-  line-height: 1.25em;
+  height: 1.4em;
+  line-height: 1.4em;
   overflow: hidden;
-  vertical-align: -0.22em;
   color: inherit;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
 }
 .flap-strip {
   display: flex;
@@ -198,8 +198,8 @@ html, body { font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, san
 }
 .flap-strip > span {
   display: block;
-  height: 1.25em;
-  line-height: 1.25em;
+  height: 1.4em;
+  line-height: 1.4em;
   text-align: center;
 }
 

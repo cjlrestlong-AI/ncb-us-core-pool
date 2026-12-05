@@ -1505,7 +1505,7 @@
         strip.innerHTML = seq.map((n) => `<span>${n}</span>`).join('');
         wheel.appendChild(strip);
         wrap.appendChild(wheel);
-        strip.dataset.targetY = String(-steps * 1.25);
+        strip.dataset.targetY = String(-steps * 1.4);
       } else {
         const sp = document.createElement('span');
         sp.className = 'flap-static';
