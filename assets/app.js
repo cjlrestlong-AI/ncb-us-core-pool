@@ -1465,6 +1465,7 @@
     el.classList.remove('row-tick-up', 'row-tick-down');
     void el.offsetWidth;
     el.classList.add(cls);
+    el.addEventListener('animationend', () => el.classList.remove('row-tick-up', 'row-tick-down'), { once: true });
   }
 
   function getUsMarketSession() {
@@ -1761,6 +1762,7 @@
   // =========================================================================
   function switchNav(nav) {
     state.nav = nav;
+    $$('.row-tick-up, .row-tick-down').forEach((el) => el.classList.remove('row-tick-up', 'row-tick-down'));
     ['list', 'va', 'excl', 'rules', 'sources'].forEach((v) => $(`#view-${v}`).classList.toggle('hidden', v !== nav));
     $$('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === nav));
     if (nav === 'va') renderVirtualAssets();
