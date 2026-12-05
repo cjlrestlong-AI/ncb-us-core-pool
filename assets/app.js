@@ -106,6 +106,8 @@
     barsPromise: null,
     preset: 'growth',
     params: { ...PRESETS.growth },
+    draftParams: null,
+    recalcBusy: false,
     evals: [],
     filtered: [],
     filters: { q: '', asset: 'all', status: 'pool', hotOnly: false, mineOnly: false, cnOnly: false, sort: 'dv', sortDir: 'desc', page: 1, pageSize: 50 },
@@ -1447,29 +1449,194 @@
   ];
 
   function renderParamForm() {
+    const src = state.draftParams || state.params;
     $('#param-form').innerHTML = PARAM_SPEC.map((g) => `
       <div class="space-y-3">
         <div class="text-xs font-bold uppercase tracking-wider text-slate-400">${g.group}</div>
         ${g.items.map((it) => it.type === 'bool' ? `
           <div class="flex items-start justify-between gap-3">
             <div><div class="font-medium">${it.label}</div>${it.hint ? `<div class="text-xs text-slate-500 mt-0.5">${it.hint}</div>` : ''}</div>
-            <button type="button" data-toggle="${it.k}" class="switch ${state.params[it.k] ? 'on' : ''}" role="switch" aria-checked="${Boolean(state.params[it.k])}"></button>
+            <button type="button" data-toggle="${it.k}" class="switch ${src[it.k] ? 'on' : ''}" role="switch" aria-checked="${Boolean(src[it.k])}"></button>
           </div>` : `
           <div class="field">
             <label for="p-${it.k}"><span>${it.label}</span><span class="text-xs text-slate-500">${it.unit}</span></label>
-            <input id="p-${it.k}" data-param="${it.k}" type="number" min="${it.min}" max="${it.max}" step="${it.step}" value="${state.params[it.k]}" class="input py-1.5" />
+            <input id="p-${it.k}" data-param="${it.k}" type="number" min="${it.min}" max="${it.max}" step="${it.step}" value="${src[it.k]}" class="input py-1.5" />
           </div>`).join('')}
       </div>`).join('');
   }
 
   function openSheet() {
+    state.draftParams = { ...state.params };
     renderParamForm();
     $('#sheet-backdrop').classList.remove('hidden');
     $('#sheet').classList.remove('translate-x-full');
   }
   function closeSheet() {
+    state.draftParams = null;
     $('#sheet-backdrop').classList.add('hidden');
     $('#sheet').classList.add('translate-x-full');
+  }
+
+  function getPoolCounts() {
+    const active = state.evals.filter((e) => !e.deduped);
+    return {
+      admit: active.filter((e) => e.decision === 'admit').length,
+      review: active.filter((e) => e.decision === 'review').length,
+      hot: active.filter((e) => e.isHot && (e.decision === 'admit' || e.decision === 'review')).length,
+      reject: active.filter((e) => e.decision === 'reject' || e.decision === 'exit').length,
+    };
+  }
+
+  function closeRecalcModal() {
+    if (state.recalcBusy) return;
+    const modal = $('#recalc-modal');
+    if (modal) {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+  }
+
+  function runRecalcWithAnimation(nextParams) {
+    if (state.recalcBusy) return;
+    const prevParams = { ...state.params };
+    const before = getPoolCounts();
+    const totalItems = state.items.length || 13204;
+
+    // 整理本次修改的參數明細
+    const allSpecItems = PARAM_SPEC.flatMap((g) => g.items);
+    const diffs = [];
+    for (const sp of allSpecItems) {
+      if (prevParams[sp.k] !== nextParams[sp.k]) {
+        const fmtVal = (v) => sp.type === 'bool' ? (v ? '開啟' : '關閉') : `${v}${sp.unit ? ` ${sp.unit}` : ''}`;
+        diffs.push(`${sp.label}：${fmtVal(prevParams[sp.k])} → ${fmtVal(nextParams[sp.k])}`);
+      }
+    }
+
+    closeSheet();
+    state.recalcBusy = true;
+
+    const modal = $('#recalc-modal');
+    const runBox = $('#recalc-running');
+    const doneBox = $('#recalc-done');
+    const pctEl = $('#recalc-pct');
+    const barEl = $('#recalc-bar');
+    const scanEl = $('#recalc-scan');
+    const stageEl = $('#recalc-stage-title');
+    const stepsEl = $('#recalc-steps');
+
+    const STAGES = [
+      { at: 0,  end: 18, title: '同步全市場標的快照與主板名冊…', label: `同步全市場 ${totalItems.toLocaleString()} 檔標的與交易所名冊` },
+      { at: 18, end: 46, title: '執行第一層 9 項硬性風控排雷…', label: '執行 9 項硬性排雷（SPAC / PTP / 反向拆股 / SEC 8-K / 虛擬資產）' },
+      { at: 46, end: 74, title: '核對 30 日真實日線與量化門檻…', label: '核對市值／AUM、30 日均成交額、均量與上市滿月數' },
+      { at: 74, end: 92, title: '套用緩衝預警帶與熱門豁免規則…', label: `套用 ${nextParams.warnBandPct}% 緩衝預警帶與熱門股不錯殺豁免` },
+      { at: 92, end: 100, title: '多類別股去重並生成結算報告…', label: '執行同公司多類別股去重並彙整最新核心交易池' },
+    ];
+
+    runBox.classList.remove('hidden');
+    doneBox.classList.add('hidden');
+    pctEl.textContent = '0%';
+    barEl.style.width = '0%';
+    scanEl.textContent = `已掃描 0 / ${totalItems.toLocaleString()} 檔標的`;
+    stepsEl.innerHTML = STAGES.map((s, i) => `<div class="recalc-step" data-rstep="${i}"><span class="recalc-step-ico">✓</span><span>${esc(s.label)}</span></div>`).join('');
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+
+    const TOTAL_MS = 10600; // 刻意放慢至約 10.6 秒，呈現完整分階段重算體驗
+    const startTs = performance.now();
+    let computed = false;
+    let after = before;
+
+    // 分段擬真進度曲線：前期快、風控與量化重算段穩健推進、95%~100% 略微停頓結算
+    const curve = (t) => {
+      if (t <= 0) return 0;
+      if (t >= 1) return 100;
+      if (t < 0.16) return (t / 0.16) * 18;
+      if (t < 0.44) return 18 + ((t - 0.16) / 0.28) * 28;
+      if (t < 0.72) return 46 + ((t - 0.44) / 0.28) * 28;
+      if (t < 0.89) return 74 + ((t - 0.72) / 0.17) * 18;
+      const tail = (t - 0.89) / 0.11;
+      return 92 + (1 - Math.pow(1 - tail, 2.2)) * 8;
+    };
+
+    const tick = (now) => {
+      const elapsed = now - startTs;
+      const t = Math.min(1, elapsed / TOTAL_MS);
+      const pct = curve(t);
+      const pctInt = Math.min(100, Math.floor(pct));
+
+      pctEl.textContent = `${pctInt}%`;
+      barEl.style.width = `${pct.toFixed(1)}%`;
+      const scanned = Math.min(totalItems, Math.round((pct / 100) * totalItems));
+      scanEl.textContent = `已掃描 ${scanned.toLocaleString()} / ${totalItems.toLocaleString()} 檔標的`;
+
+      let activeIdx = STAGES.length - 1;
+      for (let i = 0; i < STAGES.length; i++) {
+        if (pct < STAGES[i].end) { activeIdx = i; break; }
+      }
+      stageEl.textContent = STAGES[activeIdx].title;
+      stepsEl.querySelectorAll('.recalc-step').forEach((el, i) => {
+        const isDone = pct >= STAGES[i].end || t >= 1;
+        const isAct = !isDone && i === activeIdx;
+        el.classList.toggle('done', isDone);
+        el.classList.toggle('active', isAct);
+        const ico = el.querySelector('.recalc-step-ico');
+        if (ico) ico.textContent = isDone ? '✓' : (isAct ? '•' : '');
+      });
+
+      if (!computed && pct >= 95) {
+        computed = true;
+        state.params = { ...nextParams };
+        saveLocal();
+        recompute();
+        after = getPoolCounts();
+      }
+
+      if (t < 1) {
+        requestAnimationFrame(tick);
+      } else {
+        pctEl.textContent = '100%';
+        barEl.style.width = '100%';
+        scanEl.textContent = `已完成全部 ${totalItems.toLocaleString()} 檔標的評分`;
+        setTimeout(() => {
+          state.recalcBusy = false;
+          const sec = (TOTAL_MS / 1000).toFixed(1);
+          $('#recalc-elapsed').textContent = `全市場 ${totalItems.toLocaleString()} 檔重算完成（耗時 ${sec} 秒）`;
+          const deltaBadge = (d, invert = false) => {
+            if (!d) return '<span class="text-[11px] text-slate-400">無變動</span>';
+            const pos = d > 0;
+            const cls = (invert ? !pos : pos)
+              ? 'text-emerald-600 dark:text-emerald-400'
+              : 'text-rose-600 dark:text-rose-400';
+            return `<span class="text-xs font-medium tabular-nums ${cls}">${pos ? '+' : ''}${d.toLocaleString()}</span>`;
+          };
+          const cells = [
+            ['符合准入', 'bg-emerald-500', after.admit, after.admit - before.admit, false],
+            ['待覆核', 'bg-amber-500', after.review, after.review - before.review, false],
+            ['熱門股入池', 'bg-orange-500', after.hot, after.hot - before.hot, false],
+            ['已剔除', 'bg-rose-500', after.reject, after.reject - before.reject, true],
+          ];
+          $('#recalc-summary').innerHTML = cells.map(([lbl, dot, val, diff, inv]) => `
+            <div class="p-3.5">
+              <div class="flex items-center gap-1.5 text-xs text-[#5f6368] dark:text-slate-400"><span class="dot ${dot}"></span>${lbl}</div>
+              <div class="flex items-baseline justify-between gap-2 mt-1.5">
+                <span class="text-xl font-semibold tabular-nums">${val.toLocaleString()}</span>
+                ${deltaBadge(diff, inv)}
+              </div>
+            </div>`).join('');
+          $('#recalc-changes').innerHTML = diffs.length
+            ? `<div class="text-[11px] font-medium text-[#5f6368] dark:text-slate-400">本次生效的門檻異動（${diffs.length} 項）</div><div class="flex flex-wrap gap-1.5">${diffs.map((d) => `<span class="px-2.5 py-1 rounded-full bg-[#f4f5f7] dark:bg-[#1a1d26] text-[11px] text-[#121317] dark:text-slate-200">${esc(d)}</span>`).join('')}</div>`
+            : `<div class="text-xs text-[#5f6368] dark:text-slate-400">門檻設定未異動，已重新核對全市場交易池結果。</div>`;
+
+          runBox.classList.add('hidden');
+          doneBox.classList.remove('hidden');
+          doneBox.classList.remove('view-enter');
+          void doneBox.offsetWidth;
+          doneBox.classList.add('view-enter');
+        }, 380);
+      }
+    };
+    requestAnimationFrame(tick);
   }
 
   // =========================================================================
@@ -2112,32 +2279,44 @@
       saveLocal();
     });
 
-    // 調整門檻側欄
+    // 調整門檻側欄（輸入時只寫入草稿，不即時重算；點「套用並重新計算」才啟動重算動畫）
     $('#btn-params').addEventListener('click', openSheet);
     $('#sheet-backdrop').addEventListener('click', closeSheet);
     $$('[data-close-sheet]').forEach((b) => b.addEventListener('click', closeSheet));
     $('#btn-reset-params').addEventListener('click', () => {
-      state.params = { ...PRESETS[state.preset] };
-      saveLocal(); renderParamForm(); recompute(); toast('已恢復方案預設值');
+      state.draftParams = { ...PRESETS[state.preset] };
+      renderParamForm();
+      toast('已恢復方案預設值，點下方「套用並重新計算」生效');
     });
     $('#param-form').addEventListener('input', (e) => {
       const k = e.target.dataset.param;
       if (!k) return;
+      if (!state.draftParams) state.draftParams = { ...state.params };
       const v = Number(e.target.value);
-      if (!isNaN(v) && v >= 0) { state.params[k] = v; saveLocal(); recompute(); }
+      if (e.target.value !== '' && !isNaN(v) && v >= 0) { state.draftParams[k] = v; }
     });
     $('#param-form').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-toggle]');
       if (!btn) return;
+      if (!state.draftParams) state.draftParams = { ...state.params };
       const k = btn.dataset.toggle;
-      state.params[k] = !state.params[k];
-      btn.classList.toggle('on', state.params[k]);
-      btn.setAttribute('aria-checked', String(state.params[k]));
-      saveLocal(); recompute();
+      state.draftParams[k] = !state.draftParams[k];
+      btn.classList.toggle('on', state.draftParams[k]);
+      btn.setAttribute('aria-checked', String(state.draftParams[k]));
     });
+    $('#btn-apply-params')?.addEventListener('click', () => {
+      const next = { ...(state.draftParams || state.params) };
+      // 同步讀取目前輸入框數值，避免未失焦漏抓
+      $$('#param-form input[data-param]').forEach((inp) => {
+        const v = Number(inp.value);
+        if (inp.value !== '' && !isNaN(v) && v >= 0) next[inp.dataset.param] = v;
+      });
+      runRecalcWithAnimation(next);
+    });
+    $('#btn-recalc-ack')?.addEventListener('click', closeRecalcModal);
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { closeDrawer(); closeSheet(); }
+      if (e.key === 'Escape') { closeDrawer(); closeSheet(); closeRecalcModal(); }
       if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
         e.preventDefault(); $('#search').focus();
       }

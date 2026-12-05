@@ -25,7 +25,7 @@
   </script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="assets/style.css?v=20261205u" />
+  <link rel="stylesheet" href="assets/style.css?v=20261205v" />
 </head>
 <body class="bg-white text-[#121317] dark:bg-[#090b10] dark:text-slate-100 min-h-screen flex flex-col antialiased">
 
@@ -576,8 +576,9 @@
       </div>
     </div>
     <div id="param-form" class="flex-1 overflow-y-auto p-5 space-y-6 text-sm"></div>
-    <div class="p-4 border-t border-slate-200/70 dark:border-white/10 shrink-0">
-      <button data-close-sheet class="btn-primary w-full justify-center py-2.5">完成（已即時套用）</button>
+    <div class="p-4 border-t border-slate-200/70 dark:border-white/10 shrink-0 flex items-center gap-2.5">
+      <button data-close-sheet class="btn-ghost flex-1 justify-center py-2.5">取消</button>
+      <button id="btn-apply-params" class="btn-primary flex-[2] justify-center py-2.5">套用並重新計算 →</button>
     </div>
   </aside>
 
@@ -641,6 +642,66 @@
     </div>
   </aside>
 
-  <script src="assets/app.js?v=20261205u"></script>
+  <!-- ============ Recalculate Progress & Settlement Modal ============ -->
+  <div id="recalc-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/45 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-label="重新計算交易池">
+    <div class="recalc-card max-w-lg w-full p-6 sm:p-7 view-enter">
+      <!-- Phase 1: Running -->
+      <div id="recalc-running" class="space-y-5">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <img src="assets/img/logo-mark-black-32.png" alt="" class="w-5 h-5 object-contain dark:hidden" />
+            <img src="assets/img/logo-mark-32.png" alt="" class="w-5 h-5 object-contain hidden dark:block" />
+            <span class="text-sm font-semibold tracking-tight">Nora-AI 量化篩選引擎</span>
+          </div>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#f4f5f7] dark:bg-[#1a1d26] text-[11px] font-medium text-[#5f6368] dark:text-slate-300">
+            <span class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></span>重算中
+          </span>
+        </div>
+
+        <div class="flex items-center justify-between gap-4 pt-1">
+          <div class="flex items-center gap-3.5">
+            <div class="recalc-ring shrink-0"></div>
+            <div>
+              <div id="recalc-stage-title" class="text-sm font-medium">正在同步全市場標的快照…</div>
+              <div id="recalc-scan" class="text-xs text-[#5f6368] dark:text-slate-400 tabular-nums mt-0.5">已掃描 0 / – 檔標的</div>
+            </div>
+          </div>
+          <div id="recalc-pct" class="text-3xl sm:text-4xl font-medium tracking-[-0.04em] tabular-nums">0%</div>
+        </div>
+
+        <div class="recalc-bar-track">
+          <div id="recalc-bar" class="recalc-bar-fill" style="width:0%"></div>
+        </div>
+
+        <div id="recalc-steps" class="space-y-2 pt-1"></div>
+
+        <p class="text-[11px] text-slate-400 dark:text-slate-500">正依最新硬性風控開關與量化門檻全量重新評分，請稍候…</p>
+      </div>
+
+      <!-- Phase 2: Settlement -->
+      <div id="recalc-done" class="hidden space-y-5">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="w-9 h-9 rounded-full bg-[#121317] dark:bg-white text-white dark:text-[#121317] grid place-items-center shrink-0">
+              <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
+            </span>
+            <div>
+              <h3 class="text-base font-semibold tracking-tight">交易池重算結算完成</h3>
+              <p id="recalc-elapsed" class="text-xs text-[#5f6368] dark:text-slate-400 mt-0.5">全市場 13,204 檔已套用最新篩選門檻</p>
+            </div>
+          </div>
+          <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[11px] font-medium shrink-0">已生效</span>
+        </div>
+
+        <div id="recalc-summary" class="kpi-strip grid grid-cols-2 divide-y divide-x divide-slate-200/70 dark:divide-white/10"></div>
+
+        <div id="recalc-changes" class="space-y-1.5"></div>
+
+        <button id="btn-recalc-ack" type="button" class="btn-primary w-full justify-center py-2.5 text-sm">確認已知悉</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/app.js?v=20261205v"></script>
 </body>
 </html>
