@@ -410,9 +410,9 @@
 
     // 市值 / AUM（軟）
     if (isEtf) {
-      checkThreshold('aum', 'ETF 資產規模', sizeYi, p.etfAumB, '億', () => fmtSize(e.sizeUsd), true, (m) => `$${m}億`);
+      checkThreshold('aum', 'ETF 資產規模', sizeYi, p.etfAumB, '億', () => fmtSize(sizeUsd), true, (m) => `$${m}億`);
     } else {
-      checkThreshold('mcap', '個股市值', sizeYi, p.minMcapB, '億', () => fmtSize(e.sizeUsd), true, (m) => `$${m}億`);
+      checkThreshold('mcap', '個股市值', sizeYi, p.minMcapB, '億', () => fmtSize(sizeUsd), true, (m) => `$${m}億`);
     }
 
     // 30 日均成交額（核心流動性：若連 500 萬美元都不到不豁免）
