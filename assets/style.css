@@ -83,6 +83,7 @@ html, body { font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, san
 .tag-mine { background: #fef9c3; color: #a16207; }
 .tag-bad { background: #fee2e2; color: #b91c1c; }
 .tag-va { background: #dcfce7; color: #15803d; border: 1px solid #86efac; gap: .25rem; }
+.tag-cn { background: #ffe4e6; color: #be123c; border: 1px solid #fecdd3; }
 .tag-muted { background: #f1f5f9; color: #64748b; }
 .va-ico { display: inline-grid; place-items: center; width: 1.05rem; height: 1.05rem; border-radius: 9999px; background: #10b981; color: #fff; font-size: .65rem; font-weight: 700; line-height: 1; flex-shrink: 0; }
 .dark .tag-hot { background: rgb(124 45 18 / .5); color: #fdba74; }
@@ -92,6 +93,7 @@ html, body { font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, san
 .dark .tag-mine { background: rgb(113 63 18 / .5); color: #fde047; }
 .dark .tag-bad { background: rgb(127 29 29 / .5); color: #fca5a5; }
 .dark .tag-va { background: rgb(20 83 45 / .55); color: #4ade80; border-color: rgb(34 197 94 / .45); }
+.dark .tag-cn { background: rgb(136 19 55 / .45); color: #fda4af; border-color: rgb(244 63 94 / .4); }
 .dark .tag-muted { background: rgb(51 65 85); color: #cbd5e1; }
 
 .reason { font-size: .72rem; color: rgb(100 116 139); max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

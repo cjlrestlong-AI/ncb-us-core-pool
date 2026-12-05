@@ -83,6 +83,20 @@
     return VA_STOCK_SYMS.has(it.s) || RE_VA_STOCK.test(hay);
   }
 
+  // 中概股識別規則（Nasdaq 註冊地為中國大陸／香港／澳門，並補齊註冊在美但主體為中概股的代表標的）
+  const CN_COUNTRIES = new Set(['China', 'Hong Kong', 'Macau']);
+  const CN_STOCK_EXTRA = new Set([
+    'NIO', 'YUMC', 'TME', 'PONY', 'WRD', 'CHA', 'ZK', 'ZKH', 'TUYA', 'LU', 'FINV',
+    'YRD', 'MOMO', 'YY', 'HUYA', 'DOYU', 'DIDIY', 'LKNCY', 'BABA', 'PDD', 'JD', 'BIDU',
+    'XPEV', 'LI', 'FUTU', 'BILI', 'TCOM', 'BEKE', 'ZTO', 'TAL', 'EDU', 'QFIN', 'TIGR',
+    'BZ', 'HTHT', 'MNSO', 'YMM', 'ATAT', 'VNET', 'GDS', 'KC', 'WB', 'IQ', 'VIPS', 'NTES',
+  ]);
+  const CN_STOCK_EXCLUDE = new Set(['CPRI']);
+  function isChinaConceptStock(it) {
+    if (it.t !== 'stock' || CN_STOCK_EXCLUDE.has(it.s)) return false;
+    return CN_COUNTRIES.has(it.ctry || '') || CN_STOCK_EXTRA.has(it.s);
+  }
+
   // 狀態
   const state = {
     nav: 'list',
@@ -94,7 +108,7 @@
     params: { ...PRESETS.growth },
     evals: [],
     filtered: [],
-    filters: { q: '', asset: 'all', status: 'pool', hotOnly: false, mineOnly: false, sort: 'dv', sortDir: 'desc', page: 1, pageSize: 50 },
+    filters: { q: '', asset: 'all', status: 'pool', hotOnly: false, mineOnly: false, cnOnly: false, sort: 'dv', sortDir: 'desc', page: 1, pageSize: 50 },
     vaFiltered: [],
     vaFilters: { q: '', asset: 'all', sort: 'dv', sortDir: 'desc', page: 1, pageSize: 50 },
     holdings: new Set(),
@@ -469,9 +483,11 @@
     // 給「只差一條」統計用的全部失敗條目
     const allFails = [...hardFails, ...softFails];
 
+    const isCn = isChinaConceptStock(it);
+
     return {
       it, rules, hardFails, softFails, allFails, warns, tags,
-      decision, rescued, isHot, isVa, held, summary, exitReasons,
+      decision, rescued, isHot, isVa, isCn, held, summary, exitReasons,
       sizeUsd: isEtf ? (it.aum ?? null) : (it.mc ?? null),
       trend30: calcTrend30(it.cl),
       deduped: false,
@@ -559,14 +575,20 @@
     const hotIn = active.filter((e) => e.isHot && (e.decision === 'admit' || e.decision === 'review'));
     const rescuedCnt = review.filter((e) => e.rescued).length;
 
+    const admitStocks = admit.filter((e) => e.it.t === 'stock');
+    const admitCn = admitStocks.filter((e) => e.isCn).length;
+    const reviewCn = review.filter((e) => e.isCn).length;
+    const hotCn = hotIn.filter((e) => e.isCn).length;
+    const rejectCn = reject.filter((e) => e.isCn).length;
+
     $('#kpi-admit').textContent = admit.length.toLocaleString();
-    $('#kpi-admit-sub').textContent = `股票 ${admit.filter((e) => e.it.t === 'stock').length.toLocaleString()} ／ ETF ${admit.filter((e) => e.it.t === 'etf').length.toLocaleString()}`;
+    $('#kpi-admit-sub').textContent = `股票 ${admitStocks.length.toLocaleString()}（含中概股 ${admitCn}）／ ETF ${admit.filter((e) => e.it.t === 'etf').length.toLocaleString()}`;
     $('#kpi-review').textContent = review.length.toLocaleString();
-    $('#kpi-review-sub').textContent = rescuedCnt ? `其中熱門豁免 ${rescuedCnt} 檔` : '臨界預警或待補資料';
+    $('#kpi-review-sub').textContent = `${rescuedCnt ? `熱門豁免 ${rescuedCnt}` : '臨界或待補資料'} · 含中概股 ${reviewCn}`;
     $('#kpi-hot').textContent = hotIn.length.toLocaleString();
-    $('#kpi-hot-sub').textContent = `共 ${active.filter((e) => e.isHot).length} 檔熱門標的中保留`;
+    $('#kpi-hot-sub').textContent = `共 ${active.filter((e) => e.isHot).length} 檔熱門保留（含中概股 ${hotCn}）`;
     $('#kpi-reject').textContent = reject.length.toLocaleString();
-    $('#kpi-reject-sub').textContent = `全市場 ${active.length.toLocaleString()} 檔（去重後）`;
+    $('#kpi-reject-sub').textContent = `全市場 ${active.length.toLocaleString()} 檔（含中概股 ${rejectCn}）`;
 
     let out = active;
     if (f.asset !== 'all') out = out.filter((e) => e.it.t === f.asset);
@@ -576,6 +598,7 @@
     else if (f.status === 'reject') out = out.filter((e) => e.decision === 'reject' || e.decision === 'exit');
     if (f.hotOnly) out = out.filter((e) => e.isHot);
     if (f.mineOnly) out = out.filter((e) => e.held);
+    if (f.cnOnly) out = out.filter((e) => e.isCn);
     if (q) {
       out = out.filter((e) =>
         e.it.s.toLowerCase().includes(q) ||
@@ -628,7 +651,8 @@
     const start = (f.page - 1) * f.pageSize;
     const slice = state.filtered.slice(start, start + f.pageSize);
 
-    $('#result-count').innerHTML = `顯示 <strong>${total.toLocaleString()}</strong> 檔標的`;
+    const cnCnt = state.filtered.filter((e) => e.isCn).length;
+    $('#result-count').innerHTML = `顯示 <strong>${total.toLocaleString()}</strong> 檔標的${cnCnt ? ` <span class="text-xs text-slate-500 dark:text-slate-400">（含中概股 ${cnCnt.toLocaleString()} 檔）</span>` : ''}`;
     $('#page-info').textContent = `第 ${f.page} / ${maxPage} 頁（每頁 ${f.pageSize} 筆）`;
     $('#pg-prev').disabled = f.page <= 1;
     $('#pg-next').disabled = f.page >= maxPage;
@@ -640,6 +664,7 @@
     $$('[data-status]').forEach((b) => b.classList.toggle('active', b.dataset.status === f.status));
     $('#chip-hot').classList.toggle('active', f.hotOnly);
     $('#chip-mine').classList.toggle('active', f.mineOnly);
+    $('#chip-cn').classList.toggle('active', f.cnOnly);
     $$('[data-kpi]').forEach((b) => {
       const k = b.dataset.kpi;
       const on = (k === 'hot' && f.hotOnly && f.status === 'pool') || (!f.hotOnly && k === f.status);
@@ -657,6 +682,7 @@
       const chg = q ? q.chg : it.chg;
       const inlineTags = [
         it.t === 'etf' ? '<span class="tag tag-etf">ETF</span>' : (it.st === 'adr' ? '<span class="tag tag-adr">ADR</span>' : ''),
+        e.isCn ? '<span class="tag tag-cn">中概股</span>' : '',
         e.isHot ? '<span class="tag tag-hot">🔥 熱門</span>' : '',
         ...e.tags.slice(0, 2).map((t) => `<span class="tag ${t.cls}">${esc(t.label)}</span>`),
       ].filter(Boolean).join(' ');
@@ -705,6 +731,7 @@
               <span class="font-bold text-base">${esc(it.s)}</span>
               ${it.cn ? `<span class="text-xs font-medium text-slate-700 dark:text-slate-200">${esc(it.cn)}</span>` : ''}
               ${it.t === 'etf' ? '<span class="tag tag-etf">ETF</span>' : ''}
+              ${e.isCn ? '<span class="tag tag-cn">中概股</span>' : ''}
               ${e.isVa ? '<span class="tag tag-va">₿ 虛擬資產</span>' : ''}
               ${e.isHot ? '<span class="tag tag-hot">🔥</span>' : ''}
               ${badgeHtml(e.decision)}
@@ -972,7 +999,9 @@
     const q = state.liveQuotes[sym];
 
     $('#d-symbol').textContent = sym;
-    $('#d-badge').innerHTML = badgeHtml(e.decision) + (e.isVa ? ' <span class="tag tag-va">₿ 虛擬資產</span>' : '');
+    $('#d-badge').innerHTML = badgeHtml(e.decision)
+      + (e.isCn ? ' <span class="tag tag-cn">中概股</span>' : '')
+      + (e.isVa ? ' <span class="tag tag-va">₿ 虛擬資產</span>' : '');
     $('#d-name').textContent = `${it.cn ? `${it.cn} · ` : ''}${it.n} · ${it.ex || '—'}${it.sec ? ` · ${it.sec}` : ''}${it.cat ? ` · ${it.cat}` : ''}`;
     $('#d-price').textContent = fmtPrice(q ? q.px : it.px);
     const chg = q ? q.chg : it.chg;
@@ -1304,7 +1333,8 @@
     const active = state.evals.filter((e) => !e.deduped);
     const build = (asset, chartId, tableId, totalId) => {
       const rej = active.filter((e) => e.it.t === asset && (e.decision === 'reject' || e.decision === 'exit'));
-      $(totalId).textContent = `共 ${rej.length.toLocaleString()} 檔被剔除`;
+      const rejCn = asset === 'stock' ? rej.filter((e) => e.isCn).length : 0;
+      $(totalId).textContent = `共 ${rej.length.toLocaleString()} 檔被剔除${rejCn ? `（含中概股 ${rejCn}）` : ''}`;
       const stat = new Map();
       for (const e of rej) {
         const seen = new Set();
@@ -1681,6 +1711,7 @@
       '上市/成立日': e.it.ld || '',
       '上市日來源': e.it.lsrc || '',
       '熱門標的': e.isHot ? '是' : '',
+      '中概股': e.isCn ? '是' : '',
       '虛擬資產': e.isVa ? '是' : '',
       '判定': { admit: '符合准入', review: '待覆核', reject: '已剔除', exit: 'no buy、可賣出' }[e.decision],
       '原因說明': e.summary || '',
@@ -1819,6 +1850,9 @@
     $('#chip-mine').addEventListener('click', () => {
       state.filters.mineOnly = !state.filters.mineOnly; state.filters.page = 1; applyFilters(); renderList();
     });
+    $('#chip-cn').addEventListener('click', () => {
+      state.filters.cnOnly = !state.filters.cnOnly; state.filters.page = 1; applyFilters(); renderList();
+    });
     $$('[data-kpi]').forEach((b) => b.addEventListener('click', () => {
       const k = b.dataset.kpi;
       if (k === 'hot') { state.filters.status = 'pool'; state.filters.hotOnly = true; }
@@ -1826,7 +1860,7 @@
       state.filters.page = 1; applyFilters(); renderList();
     }));
     $('#btn-empty-reset').addEventListener('click', () => {
-      state.filters = { ...state.filters, q: '', asset: 'all', status: 'pool', hotOnly: false, mineOnly: false, page: 1 };
+      state.filters = { ...state.filters, q: '', asset: 'all', status: 'pool', hotOnly: false, mineOnly: false, cnOnly: false, page: 1 };
       $('#search').value = '';
       applyFilters(); renderList();
     });
