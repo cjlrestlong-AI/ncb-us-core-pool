@@ -848,7 +848,7 @@
   async function loadBars() {
     if (state.barsCache) return state.barsCache;
     if (!state.barsPromise) {
-      state.barsPromise = fetch('data/bars.json').then((r) => r.ok ? r.json() : { bars: {} }).then((j) => {
+      state.barsPromise = fetch('data/bars.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : { bars: {} }).then((j) => {
         state.barsCache = j.bars || {};
         return state.barsCache;
       }).catch(() => ({}));
@@ -1280,7 +1280,9 @@
           if (typeof raw === 'string' && raw.includes('~')) {
             const f = raw.split('~');
             const px = Number(f[3]), chg = Number(f[32]);
-            if (px > 0) out[sym] = { px, chg: isFinite(chg) ? chg : null };
+            const rawCn = (f[1] || '').trim();
+            const cn = /[\u4e00-\u9fff]/.test(rawCn) ? rawCn : null;
+            if (px > 0) out[sym] = { px, chg: isFinite(chg) ? chg : null, cn };
           }
           try { delete window[vn]; } catch { window[vn] = undefined; }
         });
@@ -1293,27 +1295,33 @@
     });
   }
 
-  function triggerBreathe(el, cls) {
+  function triggerRowBreathe(el, cls, delayMs = 0) {
     if (!el) return;
-    el.classList.remove('px-breathe-up', 'px-breathe-down', 'px-breathe-sync');
+    el.classList.remove('row-breathe-up', 'row-breathe-down', 'row-breathe-tide');
+    el.style.animationDelay = delayMs ? `${delayMs}ms` : '';
     void el.offsetWidth;
     el.classList.add(cls);
   }
 
   function applyLiveQuotePatch(qMap) {
     const syms = Object.keys(qMap);
-    for (const sym of syms) {
+    let upCnt = 0, downCnt = 0;
+    syms.forEach((sym, idx) => {
       const next = qMap[sym];
       const prev = state.liveQuotes[sym];
       const baseItem = state.items.find((x) => x.s === sym);
+      if (next.cn && baseItem && !baseItem.cn) baseItem.cn = next.cn;
       const oldPx = prev ? prev.px : baseItem?.px;
       state.liveQuotes[sym] = next;
 
-      let animCls = 'px-breathe-sync';
+      if ((next.chg ?? 0) > 0) upCnt++;
+      else if ((next.chg ?? 0) < 0) downCnt++;
+
+      let animCls = 'row-breathe-tide';
       if (oldPx != null && next.px !== oldPx) {
-        animCls = next.px > oldPx ? 'px-breathe-up' : 'px-breathe-down';
-      } else if (prev && prev.px === next.px && prev.chg === next.chg) {
-        animCls = '';
+        animCls = next.px > oldPx ? 'row-breathe-up' : 'row-breathe-down';
+      } else if ((next.chg ?? 0) !== 0 && !prev) {
+        animCls = next.chg > 0 ? 'row-breathe-up' : 'row-breathe-down';
       }
 
       const sel = CSS.escape ? CSS.escape(sym) : sym.replace(/"/g, '\\"');
@@ -1322,9 +1330,9 @@
         el.className = `text-xs ${(next.chg ?? 0) >= 0 ? 'up' : 'down'}`;
         el.innerHTML = `${fmtChg(next.chg)} <span class="text-[10px] text-emerald-500">●</span>`;
       });
-      if (animCls) {
-        document.querySelectorAll(`[data-px-box="${sel}"]`).forEach((box) => triggerBreathe(box, animCls));
-      }
+      // 整列慢速呼吸（依列序微幅錯開，形成整個盤面的海浪呼吸感）
+      const delayMs = animCls === 'row-breathe-tide' ? Math.min(idx * 28, 900) : Math.min(idx * 16, 400);
+      document.querySelectorAll(`.row[data-open="${sel}"]`).forEach((row) => triggerRowBreathe(row, animCls, delayMs));
 
       if (state.drawerSym === sym) {
         const dp = $('#d-price');
@@ -1333,9 +1341,14 @@
         dc.textContent = fmtChg(next.chg);
         dc.className = `text-sm font-semibold tabular-nums ${(next.chg ?? 0) >= 0 ? 'up' : 'down'}`;
         $('#d-asof').textContent = `盤中即時 ${new Date().toLocaleTimeString('zh-Hant', { hour12: false })}`;
-        if (animCls) triggerBreathe(dp, animCls);
       }
-    }
+    });
+
+    // 同步頂部全市場呼吸光帶的多空色調
+    $$('[data-market-breath]').forEach((bar) => {
+      bar.classList.toggle('mood-up', upCnt > downCnt);
+      bar.classList.toggle('mood-down', downCnt > upCnt);
+    });
   }
 
   function getVisibleLiveSymbols() {
@@ -1356,6 +1369,7 @@
     const lbl = $('#live-label');
     if (dot) dot.classList.toggle('paused', !state.autoLive);
     if (lbl) lbl.textContent = state.autoLive ? '即時自動更新' : '自動更新已暫停';
+    $$('[data-market-breath]').forEach((bar) => bar.classList.toggle('paused', !state.autoLive));
   }
 
   async function refreshLivePage(silent = true) {
@@ -1651,7 +1665,7 @@
     loadLocal();
     bindEvents();
     try {
-      const resp = await fetch('data/universe.json');
+      const resp = await fetch('data/universe.json', { cache: 'no-cache' });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const json = await resp.json();
       state.meta = json.meta;

@@ -127,49 +127,86 @@ html, body { font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, san
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: rgb(148 163 184 / .4); border-radius: 9999px; }
 
-/* 自動即時報價呼吸燈與價格更新漸變緩衝 */
-.live-dot { width: .5rem; height: .5rem; border-radius: 9999px; background: #10b981; display: inline-block; flex-shrink: 0; animation: live-breathe 2.4s cubic-bezier(.4,0,.2,1) infinite; }
+/* 全局行情慢速呼吸（參考 pbakaus/impeccable animate 動效規範） */
+.live-dot { width: .5rem; height: .5rem; border-radius: 9999px; background: #10b981; display: inline-block; flex-shrink: 0; animation: live-breathe 3.6s cubic-bezier(.4,0,.2,1) infinite; }
 .live-dot.paused { background: #94a3b8; animation: none; box-shadow: none; }
 @keyframes live-breathe {
-  0%, 100% { opacity: .55; box-shadow: 0 0 0 0 rgb(16 185 129 / .45); transform: scale(.92); }
-  50% { opacity: 1; box-shadow: 0 0 0 6px rgb(16 185 129 / 0); transform: scale(1.08); }
+  0%, 100% { opacity: .5; box-shadow: 0 0 0 0 rgb(16 185 129 / .4); transform: scale(.92); }
+  50% { opacity: 1; box-shadow: 0 0 0 7px rgb(16 185 129 / 0); transform: scale(1.06); }
 }
 
-.px-box { display: inline-block; border-radius: .5rem; padding: .15rem .4rem; margin: -.15rem -.4rem; transition: background-color .5s ease; }
-.px-breathe-up { animation: px-breathe-up 1.6s cubic-bezier(.4,0,.2,1); }
-.px-breathe-down { animation: px-breathe-down 1.6s cubic-bezier(.4,0,.2,1); }
-.px-breathe-sync { animation: px-breathe-sync 1.4s cubic-bezier(.4,0,.2,1); }
+/* 頂部全市場呼吸光帶（隨盤面多空動態調色，8s 慢速流動） */
+.market-breath {
+  height: 3px;
+  width: 100%;
+  background-size: 220% 100%;
+  background-image: linear-gradient(90deg, rgb(26 115 232 / .18), rgb(16 185 129 / .75), rgb(56 189 248 / .65), rgb(26 115 232 / .18));
+  animation: market-horizon 8s ease-in-out infinite;
+  transition: opacity .8s ease, background-image 1.2s ease;
+}
+.market-breath.mood-up {
+  background-image: linear-gradient(90deg, rgb(16 185 129 / .12), rgb(16 185 129 / .85), rgb(52 211 153 / .75), rgb(14 165 233 / .35), rgb(16 185 129 / .12));
+}
+.market-breath.mood-down {
+  background-image: linear-gradient(90deg, rgb(244 63 94 / .12), rgb(244 63 94 / .82), rgb(251 113 133 / .72), rgb(245 158 11 / .35), rgb(244 63 94 / .12));
+}
+.market-breath.paused {
+  opacity: .18;
+  animation-play-state: paused;
+}
+@keyframes market-horizon {
+  0% { background-position: 0% 50%; opacity: .55; }
+  50% { background-position: 100% 50%; opacity: 1; }
+  100% { background-position: 0% 50%; opacity: .55; }
+}
 
-@keyframes px-breathe-up {
-  0% { background: transparent; }
-  35% { background: linear-gradient(90deg, rgb(16 185 129 / .04), rgb(16 185 129 / .24), rgb(16 185 129 / .08)); box-shadow: 0 0 12px rgb(16 185 129 / .18); }
-  100% { background: transparent; box-shadow: none; }
+/* 整列行情慢速呼吸（5.5s 長尾淡出＋左側微光邊條，不再急促閃爍） */
+.px-box { display: inline-block; border-radius: .5rem; padding: .15rem .4rem; margin: -.15rem -.4rem; transition: color .6s ease; }
+.row-breathe-up { animation: row-breathe-up 5.5s cubic-bezier(.16, 1, .3, 1); }
+.row-breathe-down { animation: row-breathe-down 5.5s cubic-bezier(.16, 1, .3, 1); }
+.row-breathe-tide { animation: row-breathe-tide 4.8s cubic-bezier(.16, 1, .3, 1); }
+
+@keyframes row-breathe-up {
+  0% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; }
+  12% { background-color: rgb(16 185 129 / .14); box-shadow: inset 3px 0 0 rgb(16 185 129 / .85); }
+  45% { background-color: rgb(16 185 129 / .075); box-shadow: inset 3px 0 0 rgb(16 185 129 / .45); }
+  100% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; }
 }
-@keyframes px-breathe-down {
-  0% { background: transparent; }
-  35% { background: linear-gradient(90deg, rgb(244 63 94 / .04), rgb(244 63 94 / .24), rgb(244 63 94 / .08)); box-shadow: 0 0 12px rgb(244 63 94 / .18); }
-  100% { background: transparent; box-shadow: none; }
+@keyframes row-breathe-down {
+  0% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; }
+  12% { background-color: rgb(244 63 94 / .14); box-shadow: inset 3px 0 0 rgb(244 63 94 / .85); }
+  45% { background-color: rgb(244 63 94 / .075); box-shadow: inset 3px 0 0 rgb(244 63 94 / .45); }
+  100% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; }
 }
-@keyframes px-breathe-sync {
-  0% { background: transparent; }
-  40% { background: linear-gradient(90deg, rgb(26 115 232 / .03), rgb(26 115 232 / .14), rgb(16 185 129 / .08)); }
-  100% { background: transparent; }
+@keyframes row-breathe-tide {
+  0% { background-color: transparent; box-shadow: inset 2px 0 0 transparent; }
+  18% { background-color: rgb(26 115 232 / .055); box-shadow: inset 2px 0 0 rgb(26 115 232 / .4); }
+  55% { background-color: rgb(16 185 129 / .03); box-shadow: inset 2px 0 0 rgb(16 185 129 / .2); }
+  100% { background-color: transparent; box-shadow: inset 2px 0 0 transparent; }
 }
-.dark .px-breathe-up { animation-name: px-breathe-up-dark; }
-.dark .px-breathe-down { animation-name: px-breathe-down-dark; }
-.dark .px-breathe-sync { animation-name: px-breathe-sync-dark; }
-@keyframes px-breathe-up-dark {
-  0% { background: transparent; }
-  35% { background: linear-gradient(90deg, rgb(16 185 129 / .06), rgb(16 185 129 / .28), rgb(16 185 129 / .1)); box-shadow: 0 0 14px rgb(16 185 129 / .22); }
-  100% { background: transparent; box-shadow: none; }
+.dark .row-breathe-up { animation-name: row-breathe-up-dark; }
+.dark .row-breathe-down { animation-name: row-breathe-down-dark; }
+.dark .row-breathe-tide { animation-name: row-breathe-tide-dark; }
+@keyframes row-breathe-up-dark {
+  0% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; }
+  12% { background-color: rgb(16 185 129 / .18); box-shadow: inset 3px 0 0 rgb(52 211 153 / .9); }
+  45% { background-color: rgb(16 185 129 / .09); box-shadow: inset 3px 0 0 rgb(52 211 153 / .45); }
+  100% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; }
 }
-@keyframes px-breathe-down-dark {
-  0% { background: transparent; }
-  35% { background: linear-gradient(90deg, rgb(244 63 94 / .06), rgb(244 63 94 / .28), rgb(244 63 94 / .1)); box-shadow: 0 0 14px rgb(244 63 94 / .22); }
-  100% { background: transparent; box-shadow: none; }
+@keyframes row-breathe-down-dark {
+  0% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; }
+  12% { background-color: rgb(244 63 94 / .18); box-shadow: inset 3px 0 0 rgb(251 113 133 / .9); }
+  45% { background-color: rgb(244 63 94 / .09); box-shadow: inset 3px 0 0 rgb(251 113 133 / .45); }
+  100% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; }
 }
-@keyframes px-breathe-sync-dark {
-  0% { background: transparent; }
-  40% { background: linear-gradient(90deg, rgb(59 130 246 / .05), rgb(59 130 246 / .18), rgb(16 185 129 / .1)); }
-  100% { background: transparent; }
+@keyframes row-breathe-tide-dark {
+  0% { background-color: transparent; box-shadow: inset 2px 0 0 transparent; }
+  18% { background-color: rgb(59 130 246 / .08); box-shadow: inset 2px 0 0 rgb(96 165 250 / .45); }
+  55% { background-color: rgb(16 185 129 / .04); box-shadow: inset 2px 0 0 rgb(52 211 153 / .2); }
+  100% { background-color: transparent; box-shadow: inset 2px 0 0 transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot, .market-breath { animation: none !important; }
+  .row-breathe-up, .row-breathe-down, .row-breathe-tide { animation-duration: 1.5s !important; }
 }
