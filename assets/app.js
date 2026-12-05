@@ -2060,7 +2060,7 @@
       toast('已暫停自動即時報價');
     } else {
       startAutoLive();
-      toast('已開啟自動即時報價（每 8 秒平滑更新）', 'ok');
+      toast('已開啟自動即時報價（每 8 秒更新）', 'ok');
     }
   }
 
@@ -2506,7 +2506,7 @@
       const annText = $('#announce-text');
       if (annText) annText.textContent = `美股收盤基準日 ${m.asOf}（美東）· 全市場 ${m.counts.total.toLocaleString()} 檔 · ${m.counts.withBars.toLocaleString()} 檔含 30 日真實日線`;
       const heroSub = $('#hero-sub');
-      if (heroSub) heroSub.textContent = `每日自動彙整 NYSE / NASDAQ 共 ${m.counts.total.toLocaleString()} 檔標的（含 ${m.counts.withBars.toLocaleString()} 檔 30 日真實日線），結合三層風控篩選與即時水錶報價。`;
+      if (heroSub) heroSub.textContent = `每日自動彙整 NYSE / NASDAQ 共 ${m.counts.total.toLocaleString()} 檔標的（含 ${m.counts.withBars.toLocaleString()} 檔 30 日真實日線），結合三層風控篩選與盤中即時報價。`;
       evaluateAll();
       applyFilters();
       syncDynamicParamTexts();
