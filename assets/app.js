@@ -1465,16 +1465,57 @@
       </div>`).join('');
   }
 
-  function openSheet() {
+  function openSheet(focusKey) {
+    const key = typeof focusKey === 'string' ? focusKey : null;
     state.draftParams = { ...state.params };
     renderParamForm();
     $('#sheet-backdrop').classList.remove('hidden');
     $('#sheet').classList.remove('translate-x-full');
+    if (key) {
+      requestAnimationFrame(() => {
+        const target = $(`#p-${key}`) || $(`#param-form [data-toggle="${key}"]`);
+        if (!target) return;
+        const row = target.closest('.field') || target.parentElement;
+        if (row) {
+          row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          row.classList.remove('param-focus-ring');
+          void row.offsetWidth;
+          row.classList.add('param-focus-ring');
+        }
+        setTimeout(() => { try { target.focus({ preventScroll: true }); } catch {} }, 220);
+      });
+    }
   }
   function closeSheet() {
     state.draftParams = null;
     $('#sheet-backdrop').classList.add('hidden');
     $('#sheet').classList.add('translate-x-full');
+  }
+
+  function syncDynamicParamTexts() {
+    const p = state.params;
+    const map = {
+      hotDvM: fmtDvM(p.hotDvM),
+      stockDvM: fmtDvM(p.stockDvM),
+      etfDvM: fmtDvM(p.etfDvM),
+      minMcapB: p.minMcapB > 0 ? `$${p.minMcapB}億` : '不限',
+      etfAumB: p.etfAumB > 0 ? `$${p.etfAumB}億` : '不限',
+      minPrice: p.minPrice > 0 ? `$${p.minPrice}` : '不限',
+      minMonths: p.minMonths > 0 ? `${p.minMonths} 個月` : '不限',
+      stockSvW: p.stockSvW > 0 ? `≥ ${p.stockSvW} 萬股` : '不限',
+      warnBandPct: `${p.warnBandPct}%`,
+      hotRescue: p.hotRescue ? '已開啟' : '已關閉',
+      exclVirtualAsset: p.exclVirtualAsset ? '硬性排除（開啟）' : '參與主池評分（已關閉排除）',
+    };
+    $$('[data-dyn-param]').forEach((el) => {
+      const k = el.dataset.dynParam;
+      if (k in map) el.textContent = map[k];
+    });
+    const vaBadge = $('#va-excl-badge');
+    if (vaBadge) {
+      vaBadge.textContent = p.exclVirtualAsset ? '核心交易池硬性排除' : '已開放參與主池評分';
+      vaBadge.className = p.exclVirtualAsset ? 'badge badge-reject' : 'badge badge-admit';
+    }
   }
 
   function getPoolCounts() {
@@ -1701,18 +1742,20 @@
   }
 
   function renderRulesAndSources() {
-    const g = PRESETS.growth, c = PRESETS.conservative;
+    const g = PRESETS.growth, c = PRESETS.conservative, cur = state.params;
+    const pLink = (k, txt, cls = '') => `<button type="button" data-jump-param="${k}" class="param-link ${cls}" title="點擊跳轉調整此參數">${txt}</button>`;
     const rows = [
-      ['個股市值', `≥ $${g.minMcapB}億`, `≥ $${c.minMcapB}億`],
-      ['個股 30 日均成交額', `≥ ${fmtDvM(g.stockDvM)}`, `≥ ${fmtDvM(c.stockDvM)}`],
-      ['個股 30 日均成交量', '不限制', `≥ ${c.stockSvW} 萬股`],
-      ['收盤價', `≥ $${g.minPrice}`, `≥ $${c.minPrice}`],
-      ['上市滿月數', `≥ ${g.minMonths} 個月`, `≥ ${c.minMonths} 個月`],
-      ['ETF 資產規模 / 均額', `≥ $${g.etfAumB}億 / ≥ ${fmtDvM(g.etfDvM)}`, `≥ $${c.etfAumB}億 / ≥ ${fmtDvM(c.etfDvM)}`],
-      ['高成交熱門豁免線', `≥ ${fmtDvM(g.hotDvM)} / 日`, `≥ ${fmtDvM(c.hotDvM)} / 日`],
-      ['高收益債 ETF', '允許', '排除'],
+      ['個股市值', `≥ $${g.minMcapB}億`, `≥ $${c.minMcapB}億`, pLink('minMcapB', cur.minMcapB > 0 ? `≥ $${cur.minMcapB}億` : '不限制')],
+      ['個股 30 日均成交額', `≥ ${fmtDvM(g.stockDvM)}`, `≥ ${fmtDvM(c.stockDvM)}`, pLink('stockDvM', cur.stockDvM > 0 ? `≥ ${fmtDvM(cur.stockDvM)}` : '不限制')],
+      ['個股 30 日均成交量', '不限制', `≥ ${c.stockSvW} 萬股`, pLink('stockSvW', cur.stockSvW > 0 ? `≥ ${cur.stockSvW} 萬股` : '不限制')],
+      ['收盤價', `≥ $${g.minPrice}`, `≥ $${c.minPrice}`, pLink('minPrice', cur.minPrice > 0 ? `≥ $${cur.minPrice}` : '不限制')],
+      ['上市滿月數', `≥ ${g.minMonths} 個月`, `≥ ${c.minMonths} 個月`, pLink('minMonths', cur.minMonths > 0 ? `≥ ${cur.minMonths} 個月` : '不限制')],
+      ['ETF 資產規模 / 均額', `≥ $${g.etfAumB}億 / ≥ ${fmtDvM(g.etfDvM)}`, `≥ $${c.etfAumB}億 / ≥ ${fmtDvM(c.etfDvM)}`, `${pLink('etfAumB', cur.etfAumB > 0 ? `≥ $${cur.etfAumB}億` : '不限制')} / ${pLink('etfDvM', cur.etfDvM > 0 ? `≥ ${fmtDvM(cur.etfDvM)}` : '不限制')}`],
+      ['高成交熱門豁免線', `≥ ${fmtDvM(g.hotDvM)} / 日`, `≥ ${fmtDvM(c.hotDvM)} / 日`, pLink('hotDvM', `≥ ${fmtDvM(cur.hotDvM)} / 日`, 'param-link-hot')],
+      ['低於門檻緩衝預警帶', `${g.warnBandPct}%`, `${c.warnBandPct}%`, pLink('warnBandPct', `${cur.warnBandPct}%`, 'param-link-amber')],
+      ['高收益債 ETF', '允許', '排除', pLink('allowHyEtf', cur.allowHyEtf ? '允許' : '排除')],
     ];
-    $('#preset-table').innerHTML = `<thead><tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 text-left"><th class="py-2">項目</th><th class="py-2 text-emerald-700 dark:text-emerald-400">Nora-AI 成長版（預設）</th><th class="py-2">藍籌保守版</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${rows.map((r) => `<tr><td class="py-2.5 font-medium">${r[0]}</td><td class="py-2.5 font-semibold text-emerald-700 dark:text-emerald-400">${r[1]}</td><td class="py-2.5">${r[2]}</td></tr>`).join('')}</tbody>`;
+    $('#preset-table').innerHTML = `<thead><tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 text-left"><th class="py-2">項目</th><th class="py-2 text-emerald-700 dark:text-emerald-400">Nora-AI 成長版（預設）</th><th class="py-2">藍籌保守版</th><th class="py-2 text-blue-600 dark:text-blue-400">目前生效（點擊調整）</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${rows.map((r) => `<tr><td class="py-2.5 font-medium">${r[0]}</td><td class="py-2.5 text-emerald-700 dark:text-emerald-400">${r[1]}</td><td class="py-2.5">${r[2]}</td><td class="py-2.5">${r[3]}</td></tr>`).join('')}</tbody>`;
 
     const m = state.meta;
     if (!m) return;
@@ -2107,6 +2150,8 @@
     evaluateAll();
     applyFilters();
     renderList();
+    syncDynamicParamTexts();
+    renderRulesAndSources();
     if (state.nav === 'hot') renderHotStocks();
     if (state.nav === 'va') renderVirtualAssets();
     if (state.nav === 'excl') renderExclusions();
@@ -2256,8 +2301,15 @@
     $('#pg-prev').addEventListener('click', () => { if (state.filters.page > 1) { state.filters.page--; renderList(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
     $('#pg-next').addEventListener('click', () => { state.filters.page++; renderList(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
 
-    // 點擊表格列 / 星號 / 排除頁代表標的
+    // 點擊表格列 / 星號 / 排除頁代表標的 / 動態參數超連結
     document.addEventListener('click', (ev) => {
+      const jump = ev.target.closest('[data-jump-param]');
+      if (jump) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openSheet(jump.dataset.jumpParam);
+        return;
+      }
       const star = ev.target.closest('[data-star]');
       if (star) {
         ev.stopPropagation();
@@ -2457,6 +2509,7 @@
       if (heroSub) heroSub.textContent = `每日自動彙整 NYSE / NASDAQ 共 ${m.counts.total.toLocaleString()} 檔標的（含 ${m.counts.withBars.toLocaleString()} 檔 30 日真實日線），結合三層風控篩選與即時水錶報價。`;
       evaluateAll();
       applyFilters();
+      syncDynamicParamTexts();
       renderRulesAndSources();
       $('#view-loading').classList.add('hidden');
       switchNav('list');

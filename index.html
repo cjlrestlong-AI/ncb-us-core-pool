@@ -25,7 +25,7 @@
   </script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="assets/style.css?v=20261205v" />
+  <link rel="stylesheet" href="assets/style.css?v=20261205w" />
 </head>
 <body class="bg-white text-[#121317] dark:bg-[#090b10] dark:text-slate-100 min-h-screen flex flex-col antialiased">
 
@@ -245,7 +245,7 @@
             <h2 class="text-lg font-semibold tracking-tight">熱門股票區</h2>
             <span class="tag tag-hot">高關注 · 高流動性</span>
           </div>
-          <p class="text-sm text-[#5f6368] dark:text-slate-400">集中呈現年輕人熱門關注清單與 30 日均成交額達高成交門檻（預設 ≥ $1億／日）的市場焦點個股與 ETF，方便快速掌握主流資金動向與入池判定。</p>
+          <p class="text-sm text-[#5f6368] dark:text-slate-400">集中呈現年輕人熱門關注清單與 30 日均成交額達高成交門檻（目前 <button type="button" data-jump-param="hotDvM" class="param-link param-link-hot" title="點擊跳轉調整高成交熱門門檻">≥ <span data-dyn-param="hotDvM">$1億</span>／日</button>）的市場焦點個股與 ETF，方便快速掌握主流資金動向與入池判定。</p>
         </div>
         <div class="grid grid-cols-3 gap-2.5 shrink-0">
           <div class="metric text-center min-w-[78px]"><div class="k">全部熱門</div><div id="hot-cnt-all" class="v text-lg">–</div></div>
@@ -509,16 +509,16 @@
           <div class="rounded-2xl p-4 bg-blue-50 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/50">
             <div class="text-sm font-bold text-blue-700 dark:text-blue-300">② 量化門檻（可調整）</div>
             <ul class="mt-2 text-sm space-y-1.5 text-slate-700 dark:text-slate-300 list-disc pl-5">
-              <li>30 日均成交額（流動性核心）</li>
-              <li>市值／ETF 資產規模</li>
-              <li>收盤價、上市滿月數、均量</li>
-              <li>達門檻即直接納入；僅低於門檻 5% 以內 → 進待覆核</li>
+              <li>30 日均成交額：個股 <button type="button" data-jump-param="stockDvM" class="param-link" title="點擊調整個股均額門檻">≥ <span data-dyn-param="stockDvM">$1,500萬</span></button>／ETF <button type="button" data-jump-param="etfDvM" class="param-link" title="點擊調整 ETF 均額門檻">≥ <span data-dyn-param="etfDvM">$1,000萬</span></button></li>
+              <li>市值 <button type="button" data-jump-param="minMcapB" class="param-link" title="點擊調整個股市值門檻">≥ <span data-dyn-param="minMcapB">$25億</span></button>／ETF 資產規模 <button type="button" data-jump-param="etfAumB" class="param-link" title="點擊調整 ETF AUM 門檻">≥ <span data-dyn-param="etfAumB">$5億</span></button></li>
+              <li>收盤價 <button type="button" data-jump-param="minPrice" class="param-link" title="點擊調整收盤價門檻">≥ <span data-dyn-param="minPrice">$5</span></button>、上市滿 <button type="button" data-jump-param="minMonths" class="param-link" title="點擊調整上市滿月數"><span data-dyn-param="minMonths">6 個月</span></button>、均量 <button type="button" data-jump-param="stockSvW" class="param-link" title="點擊調整均量門檻"><span data-dyn-param="stockSvW">不限</span></button></li>
+              <li>達門檻即直接納入；僅低於門檻 <button type="button" data-jump-param="warnBandPct" class="param-link param-link-amber" title="點擊調整緩衝預警帶比例"><span data-dyn-param="warnBandPct">5%</span></button> 以內 → 進待覆核</li>
             </ul>
           </div>
           <div class="rounded-2xl p-4 bg-orange-50 dark:bg-orange-950/30 border border-orange-100 dark:border-orange-900/50">
             <div class="text-sm font-bold text-orange-700 dark:text-orange-300">③ 熱門豁免（不錯殺）</div>
             <ul class="mt-2 text-sm space-y-1.5 text-slate-700 dark:text-slate-300 list-disc pl-5">
-              <li>30 日均成交額 ≥ 熱門門檻，或在熱門清單內</li>
+              <li>30 日均成交額 <button type="button" data-jump-param="hotDvM" class="param-link param-link-hot" title="點擊調整高成交熱門門檻">≥ <span data-dyn-param="hotDvM">$1億</span>／日</button>，或在熱門清單內（目前 <button type="button" data-jump-param="hotRescue" class="param-link param-link-hot" title="點擊切換熱門豁免開關"><span data-dyn-param="hotRescue">已開啟</span></button>）</li>
               <li>只差「市值／股價／上市月數／均量」時 → 降為待覆核，不剔除</li>
               <li>新 IPO、高波動成長股不會被誤殺</li>
               <li>不豁免 ① 的任何硬性規則</li>
@@ -527,14 +527,14 @@
         </div>
       </div>
       <div class="card p-5 sm:p-6">
-        <h2 class="text-base font-bold mb-3">兩套方案門檻對照</h2>
+        <h2 class="text-base font-bold mb-3">兩套方案與目前門檻對照</h2>
         <div class="overflow-x-auto"><table class="w-full text-sm" id="preset-table"></table></div>
       </div>
       <div class="card p-5 sm:p-6">
         <h2 class="text-base font-bold mb-3">判定結果說明</h2>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
           <div class="rounded-xl p-3 border border-slate-200 dark:border-slate-800"><span class="badge badge-admit">符合准入</span><p class="mt-2 text-slate-600 dark:text-slate-400">所有規則通過（達門檻即直接納入），可放入核心交易池。</p></div>
-          <div class="rounded-xl p-3 border border-slate-200 dark:border-slate-800"><span class="badge badge-review">待覆核</span><p class="mt-2 text-slate-600 dark:text-slate-400">低於門檻 5% 以內（緩衝預警帶）、數據不完整，或熱門豁免。</p></div>
+          <div class="rounded-xl p-3 border border-slate-200 dark:border-slate-800"><span class="badge badge-review">待覆核</span><p class="mt-2 text-slate-600 dark:text-slate-400">低於門檻 <button type="button" data-jump-param="warnBandPct" class="param-link param-link-amber" title="點擊調整緩衝預警帶比例"><span data-dyn-param="warnBandPct">5%</span></button> 以內（緩衝預警帶）、數據不完整，或熱門豁免。</p></div>
           <div class="rounded-xl p-3 border border-slate-200 dark:border-slate-800"><span class="badge badge-reject">已剔除</span><p class="mt-2 text-slate-600 dark:text-slate-400">觸發硬性規則，或量化門檻未達標。</p></div>
           <div class="rounded-xl p-3 border border-slate-200 dark:border-slate-800"><span class="badge badge-exit">no buy、可賣出</span><p class="mt-2 text-slate-600 dark:text-slate-400">已標記持倉的標的觸發准出：禁止加倉、允許賣出。</p></div>
         </div>
@@ -702,6 +702,6 @@
     </div>
   </div>
 
-  <script src="assets/app.js?v=20261205v"></script>
+  <script src="assets/app.js?v=20261205w"></script>
 </body>
 </html>
