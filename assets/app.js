@@ -978,7 +978,7 @@
     const html = `
       <div class="rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/25 p-4 space-y-3 text-xs leading-relaxed">
         <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span class="inline-flex items-center gap-1.5 font-bold text-indigo-950 dark:text-indigo-100">${geminiFlatIco}<span>覆核決策建議</span><span class="font-normal text-[11px] text-slate-500 dark:text-slate-400">· 基於 Gemini 模型規則</span></span>
+          <span class="inline-flex items-center gap-1.5 font-bold text-indigo-950 dark:text-indigo-100">${geminiFlatIco}<span>覆核決策建議</span><span class="font-normal text-[11px] text-slate-500 dark:text-slate-400">· 基於 Gemini 4 Neon 模型規則</span></span>
           <span class="px-2.5 py-0.5 rounded-full font-semibold ${badgeStyle}">${esc(stanceLabel)}</span>
         </div>
         ${glossary.length ? `<div class="space-y-1 text-slate-700 dark:text-slate-300 bg-white/75 dark:bg-slate-900/60 rounded-xl p-2.5 border border-slate-200/70 dark:border-slate-800">${glossary.map((g) => `<div>${g}</div>`).join('')}</div>` : ''}
