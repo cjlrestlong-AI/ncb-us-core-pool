@@ -360,19 +360,20 @@
         rules.push({ id, name, status: 'warn', detail: `數據缺失（要求 ≥ ${minVal}${unit}）` });
         return;
       }
-      if (val < minVal) {
-        const obj = { id, label: `${name}不足`, detail: `${fmtV(val)} < 門檻 ${minVal}${unit}`, soft: isSoft };
-        softFails.push(obj);
-        rules.push({ id, name, status: 'fail', soft: isSoft, detail: `${fmtV(val)} < 門檻 ${minVal}${unit}` });
+      if (val >= minVal) {
+        rules.push({ id, name, status: 'pass', detail: `${fmtV(val)} ≥ ${minVal}${unit}` });
         return;
       }
-      const ceiling = minVal * (1 + p.warnBandPct / 100);
-      if (p.warnBandPct > 0 && val <= ceiling) {
-        warns.push({ id, label: `${name}臨界`, detail: `${fmtV(val)} 落於 ${p.warnBandPct}% 預警帶` });
-        rules.push({ id, name, status: 'warn', detail: `${fmtV(val)} 落於 ${p.warnBandPct}% 預警帶（門檻 ${minVal}${unit}）` });
+      const floor = minVal * (1 - p.warnBandPct / 100);
+      if (p.warnBandPct > 0 && val >= floor) {
+        const diffPct = (((minVal - val) / minVal) * 100).toFixed(1);
+        warns.push({ id, label: `${name}略低(${diffPct}%)`, detail: `${fmtV(val)} 低於門檻 ${minVal}${unit}（差 ${diffPct}%，在 ${p.warnBandPct}% 緩衝帶內）` });
+        rules.push({ id, name, status: 'warn', detail: `${fmtV(val)} 低於門檻 ${minVal}${unit}（差 ${diffPct}%，在 ${p.warnBandPct}% 緩衝帶內，進待覆核）` });
         return;
       }
-      rules.push({ id, name, status: 'pass', detail: `${fmtV(val)} ≥ ${minVal}${unit}` });
+      const obj = { id, label: `${name}不足`, detail: `${fmtV(val)} < 門檻 ${minVal}${unit}`, soft: isSoft };
+      softFails.push(obj);
+      rules.push({ id, name, status: 'fail', soft: isSoft, detail: `${fmtV(val)} < 門檻 ${minVal}${unit}` });
     }
 
     // 市值 / AUM（軟）
@@ -1131,10 +1132,10 @@
       { k: 'hotRescue', label: '啟用熱門豁免（不錯殺熱門股）', type: 'bool', hint: '熱門股只差市值／股價／上市月數時，降為待覆核而非剔除。' },
       { k: 'hotDvM', label: '高成交自動視為熱門', unit: '百萬美元/日', min: 20, max: 1000, step: 10 },
       { k: 'minMonths', label: '上市滿月數', unit: '個月', min: 0, max: 36, step: 1 },
-      { k: 'warnBandPct', label: '臨界預警帶', unit: '%', min: 0, max: 20, step: 1 },
+      { k: 'warnBandPct', label: '低於門檻緩衝預警帶（僅少於門檻此比例內進待覆核）', unit: '%', min: 0, max: 20, step: 1 },
       { k: 'allowHyEtf', label: '允許高收益債 ETF', type: 'bool' },
       { k: 'dedupe', label: '同公司多類別股自動去重', type: 'bool', hint: '例如 GOOGL / GOOG、BRK.B / BRK.A 只保留成交額較高者。' },
-      { k: 'strictWarn', label: '嚴格模式（預警帶視為不通過）', type: 'bool' },
+      { k: 'strictWarn', label: '嚴格模式（緩衝預警帶直接剔除）', type: 'bool' },
     ]},
   ];
 

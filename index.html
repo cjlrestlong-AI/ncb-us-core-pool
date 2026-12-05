@@ -342,7 +342,7 @@
               <li>30 日均成交額（流動性核心）</li>
               <li>市值／ETF 資產規模</li>
               <li>收盤價、上市滿月數、均量</li>
-              <li>落在門檻 0～5% 內 → 預警，進待覆核</li>
+              <li>達門檻即直接納入；僅低於門檻 5% 以內 → 進待覆核</li>
             </ul>
           </div>
           <div class="rounded-2xl p-4 bg-orange-50 dark:bg-orange-950/30 border border-orange-100 dark:border-orange-900/50">
@@ -363,8 +363,8 @@
       <div class="card p-5 sm:p-6">
         <h2 class="text-base font-bold mb-3">判定結果說明</h2>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
-          <div class="rounded-xl p-3 border border-slate-200 dark:border-slate-800"><span class="badge badge-admit">符合准入</span><p class="mt-2 text-slate-600 dark:text-slate-400">所有規則通過，可放入核心交易池。</p></div>
-          <div class="rounded-xl p-3 border border-slate-200 dark:border-slate-800"><span class="badge badge-review">待覆核</span><p class="mt-2 text-slate-600 dark:text-slate-400">落在預警帶、數據不完整、8-K 需人工確認，或熱門豁免。</p></div>
+          <div class="rounded-xl p-3 border border-slate-200 dark:border-slate-800"><span class="badge badge-admit">符合准入</span><p class="mt-2 text-slate-600 dark:text-slate-400">所有規則通過（達門檻即直接納入），可放入核心交易池。</p></div>
+          <div class="rounded-xl p-3 border border-slate-200 dark:border-slate-800"><span class="badge badge-review">待覆核</span><p class="mt-2 text-slate-600 dark:text-slate-400">低於門檻 5% 以內（緩衝預警帶）、數據不完整，或熱門豁免。</p></div>
           <div class="rounded-xl p-3 border border-slate-200 dark:border-slate-800"><span class="badge badge-reject">已剔除</span><p class="mt-2 text-slate-600 dark:text-slate-400">觸發硬性規則，或量化門檻未達標。</p></div>
           <div class="rounded-xl p-3 border border-slate-200 dark:border-slate-800"><span class="badge badge-exit">no buy、可賣出</span><p class="mt-2 text-slate-600 dark:text-slate-400">已標記持倉的標的觸發准出：禁止加倉、允許賣出。</p></div>
         </div>
