@@ -238,3 +238,81 @@ textarea.input { border-radius: 1rem; }
   .row-tick-up, .row-tick-down { animation-duration: .8s !important; }
   .flap-strip { transition-duration: 0ms !important; }
 }
+
+/* 規則問號懸停詳解 Tooltip */
+.rule-tip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin-left: 4px;
+}
+.rule-tip-btn {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  color: #64748b;
+  background: rgba(15, 23, 42, 0.06);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  cursor: help;
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+.rule-tip:hover .rule-tip-btn,
+.rule-tip:focus-within .rule-tip-btn {
+  background: #121317;
+  color: #ffffff;
+  border-color: #121317;
+}
+.dark .rule-tip-btn {
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.dark .rule-tip:hover .rule-tip-btn,
+.dark .rule-tip:focus-within .rule-tip-btn {
+  background: #ffffff;
+  color: #121317;
+  border-color: #ffffff;
+}
+.rule-tip-pop {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%) translateY(4px);
+  width: 290px;
+  max-width: 82vw;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #121317;
+  color: #f1f5f9;
+  font-size: 12px;
+  line-height: 1.55;
+  font-weight: 400;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 50;
+  transition: opacity .18s cubic-bezier(0.16, 1, 0.3, 1), transform .18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.rule-tip-pop::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: #121317;
+}
+.rule-tip:hover .rule-tip-pop,
+.rule-tip:focus-within .rule-tip-pop {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+  pointer-events: auto;
+}

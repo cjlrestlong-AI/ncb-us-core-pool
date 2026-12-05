@@ -25,7 +25,7 @@
   </script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="assets/style.css?v=20261205o" />
+  <link rel="stylesheet" href="assets/style.css?v=20261205r" />
 </head>
 <body class="bg-white text-[#121317] dark:bg-[#090b10] dark:text-slate-100 min-h-screen flex flex-col antialiased">
 
@@ -104,7 +104,7 @@
             <span>Nora-AI Core Pool Screener</span>
           </div>
           <h2 class="text-2xl sm:text-4xl font-normal tracking-[-0.03em] leading-[1.16] text-[#121317] dark:text-white">
-            精準篩選美股核心交易池，<br class="hidden sm:inline" />避開公司行動與流動性盲區。
+            精準篩選美股核心交易池，<br class="hidden sm:inline" />排除極端公司行動與流動性盲區。
           </h2>
           <p id="hero-sub" class="text-sm text-[#5f6368] dark:text-slate-400 max-w-xl leading-relaxed">
             每日自動彙整 NYSE / NASDAQ 全市場股票與 ETF，結合三層風控篩選、30 日真實日線與即時水錶報價。
@@ -457,16 +457,58 @@
       <div class="card p-5 sm:p-6">
         <h2 class="text-lg font-bold">三層篩選邏輯，一看就懂</h2>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
-          <div class="rounded-2xl p-4 bg-rose-50 dark:bg-rose-950/30 border border-rose-100 dark:border-rose-900/50">
+          <div class="rounded-2xl p-4 bg-rose-50/70 dark:bg-rose-950/30 border border-rose-100 dark:border-rose-900/50">
             <div class="text-sm font-bold text-rose-700 dark:text-rose-300">① 硬性剔除（永不放行）</div>
-            <ul class="mt-2 text-sm space-y-1.5 text-slate-700 dark:text-slate-300 list-disc pl-5">
-              <li>非 NYSE／NASDAQ 主板（ETF 另含 NYSE Arca、Cboe）</li>
-              <li>SPAC 殼股、權證、Unit、Rights、特別股、債券</li>
-              <li>PTP 合夥企業（IRS 1446(f) 10% 預扣稅）</li>
-              <li>近 24 個月反向拆股、或已公告即將反向拆股</li>
-              <li>破產申請、Nasdaq 未達上市標準／延遲申報</li>
-              <li>槓桿、反向、VIX 波動率 ETF 與 ETN</li>
-              <li>虛擬資產個股與虛擬資產 ETF（獨立歸類於「₿ 虛擬資產」專區）</li>
+            <ul class="mt-2.5 text-sm space-y-2.5 text-slate-800 dark:text-slate-200">
+              <li>
+                <div class="font-medium">
+                  剔除非主板交易所標的（僅保留 NYSE／NASDAQ；ETF 另含 NYSE Arca、Cboe）
+                  <span class="rule-tip" tabindex="0"><span class="rule-tip-btn" aria-label="詳細說明">?</span><span class="rule-tip-pop"><strong class="text-white block mb-1">詳細原因與例子</strong>OTC 粉單與場外市場（代碼常以 F／Y／Q 結尾）不受主板嚴格財報揭露與做市商義務約束，點差極大且常無對手盤可成交。<br/><span class="text-slate-400">例：場外 ADR <code class="text-white">LKNCY</code>、破產轉粉單代碼 <code class="text-white">BBBYQ</code>。</span></span></span>
+                </div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">避開粉單與場外市場的高買賣價差、資訊不透明與流動性枯竭風險。</div>
+              </li>
+              <li>
+                <div class="font-medium">
+                  剔除 SPAC 殼股與特殊證券結構（權證、Unit、Rights、特別股、債券）
+                  <span class="rule-tip" tabindex="0"><span class="rule-tip-btn" aria-label="詳細說明">?</span><span class="rule-tip-pop"><strong class="text-white block mb-1">詳細原因與例子</strong>SPAC 在併購完成前無實質業務，合併後破發率高；權證（Warrant）具到期日與行權價，到期可能歸零；特別股與交易所債券則具贖回條款且流動性低。<br/><span class="text-slate-400">例：權證 <code class="text-white">RKLBW</code>、空白支票公司 Unit、銀行特別股 <code class="text-white">BAC-PL</code>。</span></span></span>
+                </div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">防範併購失敗、到期歸零及非普通股條款導致的結構性虧損。</div>
+              </li>
+              <li>
+                <div class="font-medium">
+                  剔除 PTP 合夥企業（IRS 1446(f) 稅務規則）
+                  <span class="rule-tip" tabindex="0"><span class="rule-tip-btn" aria-label="詳細說明">?</span><span class="rule-tip-pop"><strong class="text-white block mb-1">詳細原因與例子</strong>依美國國稅局 IRS 1446(f) 條款，非美籍投資人賣出公開交易合夥企業（PTP）時，不論盈虧皆會按「賣出總金額」強制預扣 10% 重稅，大幅侵蝕本金。<br/><span class="text-slate-400">例：能源管線合夥 <code class="text-white">ET</code>、<code class="text-white">EPD</code>；商品期貨基金 <code class="text-white">USO</code>、<code class="text-white">UNG</code>。</span></span></span>
+                </div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">避免非美籍投資人賣出時被按成交總額強制預扣 10% 預扣稅。</div>
+              </li>
+              <li>
+                <div class="font-medium">
+                  剔除反向拆股標的（近 24 個月已執行或已公告即將執行）
+                  <span class="rule-tip" tabindex="0"><span class="rule-tip-btn" aria-label="詳細說明">?</span><span class="rule-tip-pop"><strong class="text-white block mb-1">詳細原因與例子</strong>公司若長期股價低於 $1 美元面臨退市警告，常以「多股合一（如 20 合 1）」拉高名義股價保殼；但基本面未改善，合股後往往伴隨增發稀釋與再度暴跌。<br/><span class="text-slate-400">例：<code class="text-white">FFIE</code>、<code class="text-white">MULN</code> 皆曾多次大比例合股並持續走低。</span></span></span>
+                </div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">多為股價長期低迷被迫保殼，歷史統計合股後持續下跌機率極高。</div>
+              </li>
+              <li>
+                <div class="font-medium">
+                  剔除破產、退市預警與財務異常標的（SEC 8-K 1.03／3.01、Nasdaq 財務標記）
+                  <span class="rule-tip" tabindex="0"><span class="rule-tip-btn" aria-label="詳細說明">?</span><span class="rule-tip-pop"><strong class="text-white block mb-1">詳細原因與例子</strong>觸及 SEC 8-K 1.03（破產保護）、3.01（退市不合規通知）或 Nasdaq 財務異常／延遲申報，普通股清償順位墊底、極易下市歸零。（註：僅屬 4.02 財報重編者改列「待覆核」。）<br/><span class="text-slate-400">例：<code class="text-white">WE</code>（WeWork 聲請破產）、<code class="text-white">SIVB</code> 停牌下市。</span></span></span>
+                </div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">避開已進入破產程序、收到退市紅牌或延遲交財報的高歸零風險公司。</div>
+              </li>
+              <li>
+                <div class="font-medium">
+                  剔除槓桿、反向、VIX 波動率 ETF 與 ETN
+                  <span class="rule-tip" tabindex="0"><span class="rule-tip-btn" aria-label="詳細說明">?</span><span class="rule-tip-pop"><strong class="text-white block mb-1">詳細原因與例子</strong>2x／3x 槓桿與反向 ETF 僅追蹤「單日」倍數報酬，盤整震盪下會產生嚴重複利耗損（Volatility Drag）；ETN 則屬無抵押債券，附帶發行機構違約風險。<br/><span class="text-slate-400">例：<code class="text-white">TQQQ</code>（3x 做多）、<code class="text-white">SQQQ</code>（3x 做空）、<code class="text-white">UVXY</code>（波動率）。</span></span></span>
+                </div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">避開每日再平衡複利耗損、長期淨值衰減及 ETN 發行商信用風險。</div>
+              </li>
+              <li>
+                <div class="font-medium">
+                  剔除虛擬資產個股與虛擬資產 ETF（獨立歸類於「₿ 虛擬資產」專區）
+                  <span class="rule-tip" tabindex="0"><span class="rule-tip-btn" aria-label="詳細說明">?</span><span class="rule-tip-pop"><strong class="text-white block mb-1">詳細原因與例子</strong>加密貨幣交易所、礦企、幣本位儲備公司及比特幣／以太幣現貨與期貨 ETF 與 24 小時幣圈高度聯動、波動劇烈，為保持傳統美股核心池風險屬性一致，隔離至專區管理。<br/><span class="text-slate-400">例：<code class="text-white">COIN</code>、<code class="text-white">MSTR</code>、<code class="text-white">MARA</code>、<code class="text-white">IBIT</code>、<code class="text-white">FBTC</code>、<code class="text-white">ETHA</code>。</span></span></span>
+                </div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">與加密市場高度聯動、極端波動且監管屬性獨立，故與核心池隔離管理。</div>
+              </li>
             </ul>
           </div>
           <div class="rounded-2xl p-4 bg-blue-50 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/50">
