@@ -812,9 +812,12 @@
     $('#drawer-backdrop').classList.remove('hidden');
     $('#drawer').classList.remove('translate-x-full');
 
-    // 載入真實 30 日 K 線
+    // 載入真實 30 日 K 線與每日成交額
     $('#d-chart').innerHTML = '<div class="h-full grid place-items-center text-xs text-slate-400">載入真實 K 線中…</div>';
     $('#d-readout').textContent = '';
+    const dailyBox = $('#d-daily-dv');
+    dailyBox.classList.add('hidden');
+    dailyBox.innerHTML = '';
     loadBars().then((all) => {
       if (state.drawerSym !== sym) return;
       const bars = all[sym];
@@ -837,6 +840,12 @@
     wrap.innerHTML = '<canvas class="w-full h-full block"></canvas>';
     const canvas = wrap.firstChild;
     const readout = $('#d-readout');
+    const dailyBox = $('#d-daily-dv');
+
+    const dvs = bars.map((b) => b[4] * b[5]);
+    const maxDv = Math.max(...dvs) || 1;
+    const minDv = Math.min(...dvs);
+    const avgDv = dvs.reduce((a, b) => a + b, 0) / dvs.length;
 
     const draw = (hi = -1) => {
       const dpr = devicePixelRatio || 1;
@@ -848,19 +857,18 @@
       ctx.scale(dpr, dpr);
       const W = rect.width, H = rect.height;
       const dark = document.documentElement.classList.contains('dark');
-      const padL = 8, padR = 46, padT = 10, padB = 18;
-      const chartH = (H - padT - padB) * 0.72;
-      const volTop = padT + chartH + 8;
+      const padL = 8, padR = 54, padT = 10, padB = 18;
+      const chartH = (H - padT - padB) * 0.64;
+      const volTop = padT + chartH + 14;
       const volH = H - padB - volTop;
       const plotW = W - padL - padR;
 
       const lo = Math.min(...bars.map((b) => b[3]));
       const hiP = Math.max(...bars.map((b) => b[2]));
       const span = hiP - lo || 1;
-      const maxV = Math.max(...bars.map((b) => b[5])) || 1;
       const yOf = (v) => padT + ((hiP - v) / span) * chartH;
 
-      // 格線
+      // 價格格線
       ctx.strokeStyle = dark ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.06)';
       ctx.fillStyle = dark ? '#94a3b8' : '#64748b';
       ctx.font = '10px Inter, sans-serif';
@@ -872,15 +880,24 @@
         ctx.fillText(val >= 100 ? val.toFixed(0) : val.toFixed(2), W - padR + 4, y + 3);
       }
 
+      // 成交額區分隔線與刻度標籤
+      ctx.strokeStyle = dark ? 'rgba(148,163,184,0.14)' : 'rgba(15,23,42,0.08)';
+      ctx.beginPath(); ctx.moveTo(padL, volTop); ctx.lineTo(W - padR, volTop); ctx.stroke();
+      ctx.fillStyle = dark ? '#94a3b8' : '#64748b';
+      ctx.textAlign = 'left';
+      ctx.fillText(fmtDv(maxDv), W - padR + 4, volTop + 6);
+      ctx.fillText('成交額', padL, volTop - 3);
+
       const step = plotW / bars.length;
       const bw = Math.max(3, Math.min(12, step * 0.62));
       bars.forEach((b, i) => {
-        const [d, o, h, l, c, v] = b;
+        const [d, o, h, l, c] = b;
+        const dv = dvs[i];
         const cx = padL + step * (i + 0.5);
         const up = c >= o;
         const col = up ? '#10b981' : '#f43f5e';
         if (i === hi) {
-          ctx.fillStyle = dark ? 'rgba(148,163,184,0.12)' : 'rgba(26,115,232,0.07)';
+          ctx.fillStyle = dark ? 'rgba(148,163,184,0.14)' : 'rgba(26,115,232,0.08)';
           ctx.fillRect(cx - step / 2, padT, step, H - padT - padB);
         }
         // 影線
@@ -891,10 +908,12 @@
         const y1 = yOf(Math.max(o, c)), y2 = yOf(Math.min(o, c));
         ctx.fillStyle = col;
         ctx.fillRect(cx - bw / 2, y1, bw, Math.max(1.5, y2 - y1));
-        // 成交量
-        const vh = (v / maxV) * volH;
-        ctx.fillStyle = up ? 'rgba(16,185,129,0.35)' : 'rgba(244,63,94,0.35)';
-        ctx.fillRect(cx - bw / 2, volTop + volH - vh, bw, vh);
+        // 每日成交額柱狀圖
+        const vh = (dv / maxDv) * volH;
+        ctx.fillStyle = i === hi
+          ? (up ? 'rgba(16,185,129,0.85)' : 'rgba(244,63,94,0.85)')
+          : (up ? 'rgba(16,185,129,0.42)' : 'rgba(244,63,94,0.42)');
+        ctx.fillRect(cx - bw / 2, volTop + volH - vh, bw, Math.max(1, vh));
         // X 軸日期
         if (i === 0 || i === Math.floor(bars.length / 2) || i === bars.length - 1) {
           ctx.fillStyle = dark ? '#94a3b8' : '#64748b';
@@ -903,18 +922,81 @@
         }
       });
 
-      const show = bars[hi >= 0 ? hi : bars.length - 1];
-      readout.textContent = `${show[0]}  O:${show[1]} H:${show[2]} L:${show[3]} C:${show[4]}  量:${(show[5] / 1e4).toFixed(0)}萬`;
+      // 30 日均成交額虛線
+      const avgY = volTop + volH - (avgDv / maxDv) * volH;
+      ctx.save();
+      ctx.strokeStyle = dark ? 'rgba(251,191,36,0.65)' : 'rgba(217,119,6,0.65)';
+      ctx.setLineDash([3, 3]);
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padL, avgY); ctx.lineTo(W - padR, avgY); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = dark ? '#fbbf24' : '#b45309';
+      ctx.textAlign = 'left';
+      ctx.fillText(`均${fmtDv(avgDv)}`, W - padR + 4, Math.min(H - padB - 2, Math.max(volTop + 15, avgY + 3)));
+
+      const showIdx = hi >= 0 ? hi : bars.length - 1;
+      const show = bars[showIdx];
+      const showDv = dvs[showIdx];
+      readout.textContent = `${show[0]}  O:${show[1]} H:${show[2]} L:${show[3]} C:${show[4]}  成交額:${fmtDv(showDv)}  量:${(show[5] / 1e4).toFixed(0)}萬`;
     };
     draw(-1);
     const onMove = (x) => {
       const r = canvas.getBoundingClientRect();
-      const idx = Math.floor(((x - r.left - 8) / (r.width - 54)) * bars.length);
+      const idx = Math.floor(((x - r.left - 8) / (r.width - 62)) * bars.length);
       draw(idx >= 0 && idx < bars.length ? idx : -1);
     };
     canvas.onmousemove = (ev) => onMove(ev.clientX);
     canvas.ontouchmove = (ev) => ev.touches[0] && onMove(ev.touches[0].clientX);
     canvas.onmouseleave = () => draw(-1);
+
+    // 每日成交額明細表（最新日期在前，滑過列連動高亮 K 線）
+    const rowsHtml = bars.map((b, i) => ({ b, i, dv: dvs[i] })).reverse().map(({ b, i, dv }) => {
+      const [d, o, , , c, v] = b;
+      const prevC = i > 0 ? bars[i - 1][4] : o;
+      const pct = prevC ? ((c / prevC) - 1) * 100 : null;
+      const pctCls = (pct ?? 0) >= 0 ? 'up' : 'down';
+      const wPct = Math.max(2, Math.round((dv / maxDv) * 100));
+      const barCls = c >= o ? 'bg-emerald-500/70' : 'bg-rose-500/70';
+      return `<tr data-bar-idx="${i}" class="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
+        <td class="py-1.5 pr-2 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">${esc(d)}</td>
+        <td class="py-1.5 px-2 text-right font-medium tabular-nums">${fmtPrice(c)}</td>
+        <td class="py-1.5 px-2 text-right tabular-nums ${pctCls}">${pct != null ? fmtChg(pct) : '—'}</td>
+        <td class="py-1.5 px-2 text-right text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">${(v / 1e4).toFixed(0)}萬</td>
+        <td class="py-1.5 pl-2 text-right font-semibold tabular-nums whitespace-nowrap">
+          <div class="inline-flex items-center justify-end gap-2 w-full">
+            <span class="hidden sm:inline-block w-14 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full ${barCls}" style="width:${wPct}%"></span></span>
+            <span>${fmtDv(dv)}</span>
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
+
+    dailyBox.innerHTML = `
+      <div class="flex items-center justify-between gap-2 flex-wrap mb-2">
+        <span class="text-xs font-semibold">每日成交額明細（${bars.length} 個交易日）</span>
+        <span class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">均額 <strong class="text-slate-700 dark:text-slate-200">${fmtDv(avgDv)}</strong> · 最高 ${fmtDv(maxDv)} · 最低 ${fmtDv(minDv)}</span>
+      </div>
+      <div class="max-h-56 overflow-y-auto">
+        <table class="w-full text-xs">
+          <thead class="sticky top-0 bg-white dark:bg-slate-900 text-[11px] text-slate-500 border-b border-slate-100 dark:border-slate-800">
+            <tr>
+              <th class="py-1.5 pr-2 text-left font-medium">日期</th>
+              <th class="py-1.5 px-2 text-right font-medium">收盤價</th>
+              <th class="py-1.5 px-2 text-right font-medium">漲跌幅</th>
+              <th class="py-1.5 px-2 text-right font-medium">成交量</th>
+              <th class="py-1.5 pl-2 text-right font-medium">當日成交額</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800/70">${rowsHtml}</tbody>
+        </table>
+      </div>`;
+    dailyBox.classList.remove('hidden');
+
+    dailyBox.onmousemove = (ev) => {
+      const tr = ev.target.closest('tr[data-bar-idx]');
+      if (tr) draw(Number(tr.dataset.barIdx));
+    };
+    dailyBox.onmouseleave = () => draw(-1);
   }
 
   // =========================================================================

@@ -434,11 +434,12 @@
       <div id="d-verdict"></div>
       <div id="d-metrics" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 p-3">
-        <div class="flex items-center justify-between mb-1">
-          <span class="text-xs font-semibold">近 30 個交易日 K 線</span>
+        <div class="flex items-center justify-between gap-2 flex-wrap mb-1.5">
+          <span class="text-xs font-semibold">近 30 個交易日 K 線與每日成交額</span>
           <span id="d-readout" class="text-[11px] font-mono text-slate-500 tabular-nums"></span>
         </div>
-        <div id="d-chart" class="h-56"></div>
+        <div id="d-chart" class="h-64"></div>
+        <div id="d-daily-dv" class="hidden mt-3 pt-3 border-t border-slate-100 dark:border-slate-800"></div>
       </div>
       <div>
         <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">逐條規則檢查</h3>
