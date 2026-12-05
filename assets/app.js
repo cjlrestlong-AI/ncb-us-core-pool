@@ -974,11 +974,11 @@
       reject: 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200',
     }[stance];
 
-    const geminiIco = `<span class="gemini-neon-badge" aria-hidden="true"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 text-white" fill="currentColor"><path d="M12 2c.6 5.2 4.8 9.4 10 10-5.2.6-9.4 4.8-10 10-.6-5.2-4.8-9.4-10-10 5.2-.6 9.4-4.8 10-10z"/></svg></span>`;
+    const noraMini = `<span class="w-5 h-5 rounded-md bg-slate-900 dark:bg-slate-800 p-0.5 inline-grid place-items-center shrink-0"><img src="assets/img/logo-mark-192.png" alt="Nora-AI" class="w-full h-full object-contain" /></span>`;
     const html = `
       <div class="rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/25 p-4 space-y-3 text-xs leading-relaxed">
         <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span class="inline-flex items-center gap-2 font-bold text-indigo-950 dark:text-indigo-100">${geminiIco}<span>Gemini 4 Neon · AI 覆核方案與決策建議</span></span>
+          <span class="inline-flex items-center gap-2 font-bold text-indigo-950 dark:text-indigo-100">${noraMini}<span>Nora-AI 規則覆核建議</span></span>
           <span class="px-2.5 py-0.5 rounded-full font-semibold ${badgeStyle}">${esc(stanceLabel)}</span>
         </div>
         ${glossary.length ? `<div class="space-y-1 text-slate-700 dark:text-slate-300 bg-white/75 dark:bg-slate-900/60 rounded-xl p-2.5 border border-slate-200/70 dark:border-slate-800">${glossary.map((g) => `<div>${g}</div>`).join('')}</div>` : ''}

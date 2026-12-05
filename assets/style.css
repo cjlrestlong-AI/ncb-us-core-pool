@@ -205,19 +205,6 @@ html, body { font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, san
   text-align: center;
 }
 
-/* Gemini 4 Neon 模型發光圖標 */
-.gemini-neon-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.45rem;
-  height: 1.45rem;
-  border-radius: .45rem;
-  background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 50%, #a855f7 100%);
-  box-shadow: 0 0 10px rgb(59 130 246 / .55), 0 0 18px rgb(168 85 247 / .35);
-  flex-shrink: 0;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .row-tick-up, .row-tick-down { animation-duration: .8s !important; }
   .flap-strip { transition-duration: 0ms !important; }
