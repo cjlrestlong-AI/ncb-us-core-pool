@@ -495,7 +495,7 @@
 
     // 摘要原因（單行顯示用）
     let summary = '';
-    if (decision === 'exit') summary = `持倉准出：${exitReasons[0]}`;
+    if (decision === 'exit') summary = `收藏准出：${exitReasons[0]}`;
     else if (rescued) summary = `熱門豁免（${softFails.map((x) => x.label).join('、')}）`;
     else if (decision === 'reject') summary = (hardFails[0] || softFails[0] || warns[0])?.label || '未達標';
     else if (decision === 'review') summary = warns[0]?.label || '待覆核';
@@ -1150,7 +1150,7 @@
       e.isHot ? `<span class="tag tag-hot">${HOT_ICO}${it.hotList ? '熱門清單' : '熱門'}</span>` : '',
       e.isCn ? '<span class="tag tag-cn">中概股</span>' : '',
       e.isVa ? `<span class="tag tag-va">${VA_ICO}虛擬資產</span>` : '',
-      e.held ? '<span class="tag tag-mine">★ 我的持倉</span>' : '',
+      e.held ? '<span class="tag tag-mine">★ 我的收藏</span>' : '',
       ...e.tags.filter((t) => t.cls !== 'tag-va').map((t) => `<span class="tag ${t.cls}">${esc(t.label)}</span>`),
     ].filter(Boolean);
     const badgeEl = $('#d-badge');
@@ -2096,7 +2096,7 @@
       '虛擬資產': e.isVa ? '是' : '',
       '判定': { admit: '符合准入', review: '待覆核', reject: '已剔除', exit: 'no buy、可賣出' }[e.decision],
       '原因說明': e.summary || '',
-      '我的持倉': e.held ? '是' : '',
+      '我的收藏': e.held ? '是' : '',
       '我的備註': state.notes[e.it.s] || '',
     });
     const wb = XLSX.utils.book_new();
@@ -2385,8 +2385,8 @@
   }
 
   function toggleHolding(sym) {
-    if (state.holdings.has(sym)) { state.holdings.delete(sym); toast(`已取消持倉標記：${sym}`); }
-    else { state.holdings.add(sym); toast(`已標記為我的持倉：${sym}`, 'ok'); }
+    if (state.holdings.has(sym)) { state.holdings.delete(sym); toast(`已取消收藏：${sym}`); }
+    else { state.holdings.add(sym); toast(`已加入我的收藏：${sym}`, 'ok'); }
     saveLocal();
     recompute();
   }
