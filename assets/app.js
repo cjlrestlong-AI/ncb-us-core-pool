@@ -2588,9 +2588,14 @@
       runRecalcWithAnimation(next, { schemeName, saveAsNew: true });
     });
     $('#btn-recalc-ack')?.addEventListener('click', closeRecalcModal);
+    $('#btn-changelog')?.addEventListener('click', openChangelog);
+    $('#btn-close-changelog')?.addEventListener('click', closeChangelog);
+    $('#changelog-modal')?.addEventListener('click', (ev) => {
+      if (ev.target.id === 'changelog-modal') closeChangelog();
+    });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { closeDrawer(); closeSheet(); closeRecalcModal(); }
+      if (e.key === 'Escape') { closeDrawer(); closeSheet(); closeRecalcModal(); closeChangelog(); }
       if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
         e.preventDefault(); $('#search').focus();
       }
@@ -2617,6 +2622,46 @@
     state.evalCache.clear();
     saveLocal();
     recompute();
+  }
+
+  let changelogCache = null;
+  function closeChangelog() {
+    const m = $('#changelog-modal');
+    if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+  }
+  async function openChangelog() {
+    const m = $('#changelog-modal');
+    const body = $('#changelog-body');
+    if (!m || !body) return;
+    m.classList.remove('hidden');
+    m.classList.add('flex');
+    if (!changelogCache) {
+      body.innerHTML = '<div class="py-10 text-center text-xs text-slate-400">載入版本時間軸中…</div>';
+      try {
+        const r = await fetch('data/changelog.json', { cache: 'no-cache' });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        changelogCache = await r.json();
+      } catch {
+        body.innerHTML = '<div class="py-10 text-center text-xs text-slate-400">無法載入更新日誌</div>';
+        return;
+      }
+    }
+    const cur = changelogCache.current || 'v2.6';
+    if ($('#footer-ver')) $('#footer-ver').textContent = cur;
+    if ($('#changelog-cur')) $('#changelog-cur').textContent = cur;
+    const list = changelogCache.releases || [];
+    body.innerHTML = `<ol class="relative border-l border-slate-200 dark:border-white/10 ml-2 space-y-6">${list.map((rel, idx) => `
+      <li class="pl-5 relative">
+        <span class="absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full ${idx === 0 ? 'bg-[#121317] dark:bg-white ring-4 ring-slate-200/70 dark:ring-white/10' : 'bg-slate-300 dark:bg-slate-600'}"></span>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${idx === 0 ? 'bg-[#121317] text-white dark:bg-white dark:text-[#121317]' : 'bg-[#f4f5f7] text-[#3c4043] dark:bg-[#1a1d26] dark:text-slate-300'}">${esc(rel.version)}</span>
+          <span class="text-sm font-semibold text-[#121317] dark:text-white">${esc(rel.title)}</span>
+          <span class="text-[11px] text-slate-400 tabular-nums ml-auto">${esc(rel.date)}</span>
+        </div>
+        <ul class="mt-2 space-y-1 text-xs text-[#5f6368] dark:text-slate-400 list-disc pl-4 leading-relaxed">
+          ${(rel.items || []).map((it) => `<li>${esc(it)}</li>`).join('')}
+        </ul>
+      </li>`).join('')}</ol>`;
   }
 
   // =========================================================================
