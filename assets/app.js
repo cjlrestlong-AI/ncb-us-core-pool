@@ -109,6 +109,8 @@
     evals: [],
     filtered: [],
     filters: { q: '', asset: 'all', status: 'pool', hotOnly: false, mineOnly: false, cnOnly: false, sort: 'dv', sortDir: 'desc', page: 1, pageSize: 50 },
+    hotFiltered: [],
+    hotFilters: { q: '', asset: 'all', status: 'all', sort: 'dv', sortDir: 'desc', page: 1, pageSize: 50 },
     vaFiltered: [],
     vaFilters: { q: '', asset: 'all', sort: 'dv', sortDir: 'desc', page: 1, pageSize: 50 },
     holdings: new Set(),
@@ -760,6 +762,131 @@
           <span>${it.t === 'etf' ? 'AUM' : '市值'} <strong class="text-slate-700 dark:text-slate-200">${fmtSize(e.sizeUsd)}</strong></span>
           <span>30日均額 <strong class="text-slate-700 dark:text-slate-200">${fmtDv(it.dv)}</strong></span>
           <span>${e.summary ? esc(e.summary) : (it.ld || '—')}</span>
+        </div>
+      </div>`;
+    }).join('');
+    scheduleLiveSync();
+  }
+
+  // =========================================================================
+  // 6.4 渲染：熱門股票區 Tab
+  // =========================================================================
+  function renderHotStocks() {
+    const f = state.hotFilters;
+    const q = f.q.trim().toLowerCase();
+    const allHot = state.evals.filter((e) => !e.deduped && e.isHot);
+    const admitCnt = allHot.filter((e) => e.decision === 'admit').length;
+    const reviewCnt = allHot.filter((e) => e.decision === 'review').length;
+
+    $('#hot-cnt-all').textContent = allHot.length.toLocaleString();
+    $('#hot-cnt-admit').textContent = admitCnt.toLocaleString();
+    $('#hot-cnt-review').textContent = reviewCnt.toLocaleString();
+
+    let out = allHot;
+    if (f.asset === 'stock' || f.asset === 'etf') out = out.filter((e) => e.it.t === f.asset);
+    else if (f.asset === 'watchlist') out = out.filter((e) => e.it.hotList);
+    if (f.status === 'admit') out = out.filter((e) => e.decision === 'admit');
+    else if (f.status === 'review') out = out.filter((e) => e.decision === 'review');
+    else if (f.status === 'reject') out = out.filter((e) => e.decision === 'reject' || e.decision === 'exit');
+    if (q) {
+      out = out.filter((e) =>
+        e.it.s.toLowerCase().includes(q) ||
+        (e.it.cn || '').toLowerCase().includes(q) ||
+        (e.it.n || '').toLowerCase().includes(q) ||
+        (e.it.fn || '').toLowerCase().includes(q) ||
+        (e.it.sec || '').toLowerCase().includes(q) ||
+        (e.it.cat || '').toLowerCase().includes(q)
+      );
+    }
+
+    out = sortEvaluations(out, f.sort, f.sortDir);
+    state.hotFiltered = out;
+
+    const total = out.length;
+    const cnCnt = out.filter((e) => e.isCn).length;
+    const maxPage = Math.max(1, Math.ceil(total / f.pageSize));
+    if (f.page > maxPage) f.page = 1;
+    const start = (f.page - 1) * f.pageSize;
+    const slice = out.slice(start, start + f.pageSize);
+
+    $('#hot-result-count').innerHTML = `顯示 <strong>${total.toLocaleString()}</strong> 檔熱門標的${cnCnt ? ` <span class="text-xs text-slate-400">（含中概股 ${cnCnt}）</span>` : ''}`;
+    $('#hot-page-info').textContent = `第 ${f.page} / ${maxPage} 頁（每頁 ${f.pageSize} 筆）`;
+    $('#hot-pg-prev').disabled = f.page <= 1;
+    $('#hot-pg-next').disabled = f.page >= maxPage;
+    $('#hot-empty').classList.toggle('hidden', total > 0);
+    $$('[data-hot-asset]').forEach((b) => b.classList.toggle('active', b.dataset.hotAsset === f.asset));
+    $$('[data-hot-status]').forEach((b) => b.classList.toggle('active', b.dataset.hotStatus === f.status));
+    syncSortHeaders('[data-hot-sort-col]', 'hotSortCol', f.sort, f.sortDir, $('#hot-sort'));
+
+    $('#hot-tbody').innerHTML = slice.map((e) => {
+      const it = e.it;
+      const qLive = state.liveQuotes[it.s];
+      const px = qLive ? qLive.px : it.px;
+      const chg = qLive ? qLive.chg : it.chg;
+      const inlineTags = [
+        it.hotList ? '<span class="tag tag-hot">🔥 熱門清單</span>' : '<span class="tag tag-hot">高成交</span>',
+        it.t === 'etf' ? '<span class="tag tag-etf">ETF</span>' : (it.st === 'adr' ? '<span class="tag tag-adr">ADR</span>' : '<span class="tag tag-muted">個股</span>'),
+        e.isCn ? '<span class="tag tag-cn">中概股</span>' : '',
+        e.isVa ? '<span class="tag tag-va">₿ 虛擬資產</span>' : '',
+      ].filter(Boolean).join(' ');
+      const ldTxt = it.ld ? ((it.lsrc || '').includes('年份') ? `${it.ld.slice(0, 4)}年` : it.ld) : '—';
+
+      return `<tr class="row" data-open="${esc(it.s)}">
+        <td class="td pr-0">${starBtnHtml(it.s, e.held)}</td>
+        <td class="td">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="font-bold text-slate-900 dark:text-white">${esc(it.s)}</span>
+            ${it.cn ? `<span class="text-xs font-medium text-slate-700 dark:text-slate-200">${esc(it.cn)}</span>` : ''}
+            ${inlineTags}
+          </div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[280px]">${esc(it.n)} <span class="text-slate-400">· ${esc(it.ex || '—')}</span></div>
+        </td>
+        <td class="td text-right">
+          <div class="px-box" data-px-box="${esc(it.s)}">
+            <div class="font-semibold" data-px-val="${esc(it.s)}">${fmtPrice(px)}</div>
+            <div class="text-xs ${(chg ?? 0) >= 0 ? 'up' : 'down'}" data-chg-val="${esc(it.s)}">${fmtChg(chg)}${qLive ? ' <span class="text-[10px] text-emerald-500">●</span>' : ''}</div>
+          </div>
+        </td>
+        <td class="td text-center">${sparklineSvg(it.cl)}</td>
+        <td class="td text-right font-medium">${fmtSize(e.sizeUsd)}</td>
+        <td class="td text-right">
+          <div class="font-medium">${fmtDv(it.dv)}</div>
+          ${it.nd === 1 ? '<div class="text-[10px] text-amber-500">單日估算</div>' : ''}
+        </td>
+        <td class="td text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">${esc(ldTxt)}</td>
+        <td class="td">
+          ${badgeHtml(e.decision)}
+          ${e.summary ? `<div class="reason mt-0.5">${esc(e.summary)}</div>` : ''}
+        </td>
+      </tr>`;
+    }).join('');
+
+    $('#hot-mobile-list').innerHTML = slice.map((e) => {
+      const it = e.it;
+      const qLive = state.liveQuotes[it.s];
+      const px = qLive ? qLive.px : it.px;
+      const chg = qLive ? qLive.chg : it.chg;
+      return `<div class="p-4 row" data-open="${esc(it.s)}">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-bold text-base">${esc(it.s)}</span>
+              ${it.cn ? `<span class="text-xs font-medium text-slate-700 dark:text-slate-200">${esc(it.cn)}</span>` : ''}
+              <span class="tag tag-hot">${it.hotList ? '🔥 熱門清單' : '高成交'}</span>
+              ${e.isCn ? '<span class="tag tag-cn">中概股</span>' : ''}
+              ${badgeHtml(e.decision)}
+            </div>
+            <div class="text-xs text-slate-500 truncate mt-0.5">${esc(it.n)}</div>
+          </div>
+          <div class="text-right shrink-0 px-box" data-px-box="${esc(it.s)}">
+            <div class="font-semibold" data-px-val="${esc(it.s)}">${fmtPrice(px)}</div>
+            <div class="text-xs ${(chg ?? 0) >= 0 ? 'up' : 'down'}" data-chg-val="${esc(it.s)}">${fmtChg(chg)}${qLive ? ' <span class="text-[10px] text-emerald-500">●</span>' : ''}</div>
+          </div>
+        </div>
+        <div class="flex items-center justify-between text-xs text-slate-500 mt-2.5 pt-2 border-t border-slate-100 dark:border-white/10">
+          <span>${it.t === 'etf' ? 'AUM' : '市值'} <strong class="text-slate-700 dark:text-slate-200">${fmtSize(e.sizeUsd)}</strong></span>
+          <span>30日均額 <strong class="text-slate-700 dark:text-slate-200">${fmtDv(it.dv)}</strong></span>
+          <span>${it.ld || '—'}</span>
         </div>
       </div>`;
     }).join('');
@@ -1641,6 +1768,9 @@
     if (state.nav === 'list') {
       const start = (state.filters.page - 1) * state.filters.pageSize;
       state.filtered.slice(start, start + state.filters.pageSize).forEach((e) => set.add(e.it.s));
+    } else if (state.nav === 'hot') {
+      const start = (state.hotFilters.page - 1) * state.hotFilters.pageSize;
+      state.hotFiltered.slice(start, start + state.hotFilters.pageSize).forEach((e) => set.add(e.it.s));
     } else if (state.nav === 'va') {
       const start = (state.vaFilters.page - 1) * state.vaFilters.pageSize;
       state.vaFiltered.slice(start, start + state.vaFilters.pageSize).forEach((e) => set.add(e.it.s));
@@ -1765,6 +1895,15 @@
     );
   }
 
+  function copyHotSymbols() {
+    const txt = state.hotFiltered.map((e) => e.it.s).join(', ');
+    if (!txt) return toast('熱門股票清單為空', 'warn');
+    navigator.clipboard.writeText(txt).then(
+      () => toast(`已複製 ${state.hotFiltered.length} 個熱門代號`, 'ok'),
+      () => toast('無法存取剪貼簿', 'err')
+    );
+  }
+
   function copyVaSymbols() {
     const txt = state.vaFiltered.map((e) => e.it.s).join(', ');
     if (!txt) return toast('虛擬資產清單為空', 'warn');
@@ -1780,7 +1919,7 @@
   function switchNav(nav) {
     state.nav = nav;
     $$('.row-tick-up, .row-tick-down').forEach((el) => el.classList.remove('row-tick-up', 'row-tick-down'));
-    ['list', 'va', 'excl', 'rules', 'sources'].forEach((v) => $(`#view-${v}`).classList.toggle('hidden', v !== nav));
+    ['list', 'hot', 'va', 'excl', 'rules', 'sources'].forEach((v) => $(`#view-${v}`).classList.toggle('hidden', v !== nav));
     const target = $(`#view-${nav}`);
     if (target) {
       target.classList.remove('view-enter');
@@ -1788,6 +1927,7 @@
       target.classList.add('view-enter');
     }
     $$('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === nav));
+    if (nav === 'hot') renderHotStocks();
     if (nav === 'va') renderVirtualAssets();
     if (nav === 'excl') renderExclusions();
   }
@@ -1796,6 +1936,7 @@
     evaluateAll();
     applyFilters();
     renderList();
+    if (state.nav === 'hot') renderHotStocks();
     if (state.nav === 'va') renderVirtualAssets();
     if (state.nav === 'excl') renderExclusions();
     if (state.drawerSym) openDrawer(state.drawerSym);
@@ -1805,8 +1946,8 @@
     $$('.nav-btn').forEach((b) => b.addEventListener('click', () => switchNav(b.dataset.nav)));
     $('#announce-link')?.addEventListener('click', () => switchNav('sources'));
     $('#announce-close')?.addEventListener('click', () => $('#top-announce')?.classList.add('hidden'));
+    $('#hero-btn-hot')?.addEventListener('click', () => switchNav('hot'));
     $('#hero-btn-params')?.addEventListener('click', openSheet);
-    $('#hero-btn-va')?.addEventListener('click', () => switchNav('va'));
     $('#btn-theme').addEventListener('click', () => {
       const dark = document.documentElement.classList.toggle('dark');
       try { localStorage.setItem('nora_theme', dark ? 'dark' : 'light'); } catch {}
@@ -1818,7 +1959,41 @@
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && state.autoLive) refreshLivePage(true);
     });
+    $('#hot-copy')?.addEventListener('click', copyHotSymbols);
     $('#va-copy').addEventListener('click', copyVaSymbols);
+
+    let hotSearchTimer;
+    $('#hot-search')?.addEventListener('input', (e) => {
+      clearTimeout(hotSearchTimer);
+      hotSearchTimer = setTimeout(() => { state.hotFilters.q = e.target.value; state.hotFilters.page = 1; renderHotStocks(); }, 120);
+    });
+    $('#hot-sort')?.addEventListener('change', (e) => {
+      const k = e.target.value;
+      state.hotFilters.sort = k;
+      state.hotFilters.sortDir = (k === 'symbol' || k === 'decision') ? 'asc' : 'desc';
+      state.hotFilters.page = 1;
+      renderHotStocks();
+    });
+    $$('[data-hot-sort-col]').forEach((th) => th.addEventListener('click', () => {
+      const k = th.dataset.hotSortCol;
+      if (state.hotFilters.sort === k) state.hotFilters.sortDir = state.hotFilters.sortDir === 'desc' ? 'asc' : 'desc';
+      else { state.hotFilters.sort = k; state.hotFilters.sortDir = (k === 'symbol' || k === 'decision') ? 'asc' : 'desc'; }
+      state.hotFilters.page = 1;
+      renderHotStocks();
+    }));
+    $$('[data-hot-asset]').forEach((b) => b.addEventListener('click', () => {
+      state.hotFilters.asset = b.dataset.hotAsset; state.hotFilters.page = 1; renderHotStocks();
+    }));
+    $$('[data-hot-status]').forEach((b) => b.addEventListener('click', () => {
+      state.hotFilters.status = b.dataset.hotStatus; state.hotFilters.page = 1; renderHotStocks();
+    }));
+    $('#btn-hot-empty-reset')?.addEventListener('click', () => {
+      state.hotFilters = { ...state.hotFilters, q: '', asset: 'all', status: 'all', page: 1 };
+      if ($('#hot-search')) $('#hot-search').value = '';
+      renderHotStocks();
+    });
+    $('#hot-pg-prev')?.addEventListener('click', () => { if (state.hotFilters.page > 1) { state.hotFilters.page--; renderHotStocks(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+    $('#hot-pg-next')?.addEventListener('click', () => { state.hotFilters.page++; renderHotStocks(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
 
     let searchTimer;
     $('#search').addEventListener('input', (e) => {
@@ -2088,7 +2263,8 @@
       state.meta = json.meta;
       state.items = json.items || [];
       const m = state.meta;
-      $('#data-stamp').textContent = `全市場 ${state.items.length.toLocaleString()} 檔 · 美股收盤基準日 ${m.asOf}（美東）`;
+      const stamp = $('#data-stamp');
+      if (stamp) stamp.textContent = `全市場 ${state.items.length.toLocaleString()} 檔 · 美股收盤基準日 ${m.asOf}（美東）`;
       const annText = $('#announce-text');
       if (annText) annText.textContent = `美股收盤基準日 ${m.asOf}（美東）· 全市場 ${m.counts.total.toLocaleString()} 檔 · ${m.counts.withBars.toLocaleString()} 檔含 30 日真實日線`;
       const heroSub = $('#hero-sub');
