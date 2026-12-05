@@ -340,8 +340,7 @@
         rules.push({ id: 'compliance', name: 'SEC / 交易所合規', status: 'info', detail: `${badComp.join('；')}（已手動關閉排除）` });
       }
     } else if (k8.aud) {
-      warns.push({ id: 'auditor', label: '更換會計師', detail: `SEC 8-K 4.01（${k8.aud}）` });
-      rules.push({ id: 'compliance', name: 'SEC / 交易所合規', status: 'warn', detail: `近 12 月更換會計師（${k8.aud}），建議抽查` });
+      rules.push({ id: 'compliance', name: 'SEC / 交易所合規', status: 'pass', detail: `近 12 月曾更換會計師（SEC 8-K 4.01，${k8.aud}），屬常規揭露、允許准入` });
     } else {
       rules.push({ id: 'compliance', name: 'SEC / 交易所合規', status: it.secChk || isEtf ? 'pass' : 'info', detail: it.secChk ? '近 12 月無 8-K 重大異常' : (isEtf ? 'ETF 不適用 8-K' : '尚未掃描 SEC 8-K') });
     }
