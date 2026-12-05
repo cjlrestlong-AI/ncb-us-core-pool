@@ -974,11 +974,11 @@
       reject: 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200',
     }[stance];
 
-    const noraMini = `<span class="w-5 h-5 rounded-md bg-slate-900 dark:bg-slate-800 p-0.5 inline-grid place-items-center shrink-0"><img src="assets/img/logo-mark-192.png" alt="Nora-AI" class="w-full h-full object-contain" /></span>`;
+    const geminiFlatIco = `<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="gem-flat" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#4285F4"/><stop offset="55%" stop-color="#9B72CB"/><stop offset="100%" stop-color="#D96570"/></linearGradient></defs><path d="M12 2C12.6 7.4 16.6 11.4 22 12C16.6 12.6 12.6 16.6 12 22C11.4 16.6 7.4 12.6 2 12C7.4 11.4 11.4 7.4 12 2Z" fill="url(#gem-flat)"/></svg>`;
     const html = `
       <div class="rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/25 p-4 space-y-3 text-xs leading-relaxed">
         <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span class="inline-flex items-center gap-2 font-bold text-indigo-950 dark:text-indigo-100">${noraMini}<span>Nora-AI 規則覆核建議</span></span>
+          <span class="inline-flex items-center gap-1.5 font-bold text-indigo-950 dark:text-indigo-100">${geminiFlatIco}<span>覆核決策建議</span><span class="font-normal text-[11px] text-slate-500 dark:text-slate-400">· 基於 Gemini 模型規則</span></span>
           <span class="px-2.5 py-0.5 rounded-full font-semibold ${badgeStyle}">${esc(stanceLabel)}</span>
         </div>
         ${glossary.length ? `<div class="space-y-1 text-slate-700 dark:text-slate-300 bg-white/75 dark:bg-slate-900/60 rounded-xl p-2.5 border border-slate-200/70 dark:border-slate-800">${glossary.map((g) => `<div>${g}</div>`).join('')}</div>` : ''}

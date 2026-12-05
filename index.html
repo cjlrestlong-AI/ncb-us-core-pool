@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Nora-AI 美股核心交易池篩選器</title>
   <meta name="description" content="Nora-AI 美股核心交易池篩選器：每日自動更新 NYSE / NASDAQ 全量真實行情，排除複雜公司行動，保留熱門成長股。" />
-  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/logo-mark-32.png" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/logo-mark-192.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/logo-mark-black-32.png" media="(prefers-color-scheme: light)" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/logo-mark-32.png" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/logo-mark-black-192.png" />
   <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -34,9 +35,8 @@
   <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur border-b border-slate-200 dark:border-slate-800">
     <div class="max-w-[1400px] mx-auto px-4 sm:px-6 h-16 flex items-center gap-3">
       <div class="flex items-center gap-3 min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-slate-900 dark:bg-slate-800 ring-1 ring-slate-900/10 dark:ring-white/10 p-1.5 grid place-items-center shadow-sm shrink-0">
-          <img src="assets/img/logo-mark-192.png" alt="Nora-AI" class="w-full h-full object-contain" />
-        </div>
+        <img src="assets/img/logo-mark-black-192.png" alt="Nora-AI" class="w-8 h-8 shrink-0 object-contain dark:hidden" />
+        <img src="assets/img/logo-mark-192.png" alt="Nora-AI" class="w-8 h-8 shrink-0 object-contain hidden dark:block" />
         <div class="min-w-0">
           <h1 class="text-[15px] sm:text-base font-bold tracking-tight truncate">Nora-AI 美股核心交易池</h1>
           <p id="data-stamp" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">載入數據中…</p>
@@ -474,6 +474,6 @@
     </div>
   </aside>
 
-  <script src="assets/app.js?v=20261205k"></script>
+  <script src="assets/app.js?v=20261205l"></script>
 </body>
 </html>
