@@ -616,12 +616,10 @@
       if (!s.isCustom) {
         return `<button type="button" data-preset="${esc(s.id)}" class="seg-btn ${act}">${esc(s.name)}</button>`;
       }
-      return `<span class="inline-flex items-center">
-        <button type="button" data-preset="${esc(s.id)}" class="seg-btn ${act} inline-flex items-center gap-1.5 pr-1.5">
-          <span>${esc(s.name)}</span>
-          <span data-del-scheme="${esc(s.id)}" class="w-4 h-4 rounded-full inline-grid place-items-center text-[10px] opacity-55 hover:opacity-100 hover:bg-black/10 dark:hover:bg-white/15" title="刪除此自訂方案" aria-label="刪除 ${esc(s.name)}">✕</span>
-        </button>
-      </span>`;
+      return `<button type="button" data-preset="${esc(s.id)}" class="seg-btn ${act} inline-flex items-center gap-1.5 pr-1.5 max-w-[180px]" title="${esc(s.name)}">
+        <span class="truncate">${esc(s.name)}</span>
+        <span data-del-scheme="${esc(s.id)}" class="w-4 h-4 rounded-full inline-grid place-items-center text-[10px] opacity-55 hover:opacity-100 hover:bg-black/10 dark:hover:bg-white/15 shrink-0" title="刪除此自訂方案" aria-label="刪除 ${esc(s.name)}">✕</span>
+      </button>`;
     }).join('');
   }
 

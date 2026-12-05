@@ -139,20 +139,24 @@
 
       <!-- Toolbar -->
       <div class="card p-3 sm:p-4 space-y-3">
-        <div class="flex flex-col lg:flex-row lg:items-center gap-3">
+        <!-- Row 1: Search + Params -->
+        <div class="flex items-center gap-2.5">
           <div class="relative flex-1 min-w-0">
             <svg viewBox="0 0 24 24" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input id="search" type="search" autocomplete="off" placeholder="搜尋代號或公司名稱，例如 NVDA、Palantir、半導體…" class="input pl-10" />
           </div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <div id="preset-seg" class="seg flex-wrap" role="tablist" aria-label="篩選方案">
-              <button data-preset="growth" class="seg-btn">Nora-AI 成長版</button>
-              <button data-preset="conservative" class="seg-btn">藍籌保守版</button>
-            </div>
-            <button id="btn-params" class="btn-ghost">
-              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
-              調整門檻<span id="custom-dot" class="hidden w-1.5 h-1.5 rounded-full bg-brand-violet"></span>
-            </button>
+          <button id="btn-params" class="btn-ghost shrink-0">
+            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+            調整門檻<span id="custom-dot" class="hidden w-1.5 h-1.5 rounded-full bg-brand-violet"></span>
+          </button>
+        </div>
+
+        <!-- Row 2: Schemes (Dedicated row with clean wrapping) -->
+        <div class="flex items-start sm:items-center gap-2 flex-wrap">
+          <span class="text-xs text-[#5f6368] dark:text-slate-400 shrink-0 py-1">方案</span>
+          <div id="preset-seg" class="seg flex-wrap gap-1 !rounded-2xl max-w-full" role="tablist" aria-label="篩選方案">
+            <button data-preset="growth" class="seg-btn">Nora-AI 成長版</button>
+            <button data-preset="conservative" class="seg-btn">藍籌保守版</button>
           </div>
         </div>
 
@@ -786,6 +790,6 @@
     </div>
   </div>
 
-  <script src="assets/app.js?v=20261206d"></script>
+  <script src="assets/app.js?v=20261206e"></script>
 </body>
 </html>
