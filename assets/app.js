@@ -1483,7 +1483,7 @@
     }
   }
 
-  function animatePriceWheel(el, oldTxt, newTxt) {
+  function animatePriceWheel(el, oldTxt, newTxt, dir = 1) {
     if (!el) return;
     if (el._flapTimer) { clearTimeout(el._flapTimer); el._flapTimer = null; }
     if (!oldTxt || oldTxt === newTxt || oldTxt === '—') {
@@ -1496,10 +1496,11 @@
       return;
     }
 
-    // 右對齊比對，慢速逐格滾過中間數字（如 1→2→3→...→9），保持純色不帶漲跌染色
+    // 右對齊比對：上漲往上輪動（0 → -N），下跌往下輪動（-N → 0），完整滾過所有中間數字
     const maxLen = Math.max(oldTxt.length, newTxt.length);
     const padOld = oldTxt.padStart(maxLen, ' ');
     const padNew = newTxt.padStart(maxLen, ' ');
+    const goingDown = dir < 0;
     let maxDur = 550;
     let wheelIdx = 0;
 
@@ -1515,27 +1516,33 @@
 
       if (isDigitNew && isDigitOld && chOld !== chNew) {
         const d0 = Number(chOld), d1 = Number(chNew);
-        const step = d1 > d0 ? 1 : -1;
-        const seq = [];
-        for (let d = d0; d !== d1; d += step) seq.push(d);
-        seq.push(d1);
+        const seq = [d0];
+        let cur = d0;
+        while (cur !== d1) {
+          cur = goingDown ? (cur + 9) % 10 : (cur + 1) % 10;
+          seq.push(cur);
+        }
 
         const steps = seq.length - 1;
-        const dur = 480 + steps * 115; // 慢速輪滑：1→9 共 8 格約 1.4 秒，清楚看見 2..8 依序滾上
+        const dur = 480 + steps * 115; // 慢速水錶輪滑：1→9 約 1.4 秒
         const delay = wheelIdx * 70;
         wheelIdx++;
         if (dur + delay > maxDur) maxDur = dur + delay;
+
+        const domSeq = goingDown ? seq.slice().reverse() : seq;
+        const startY = goingDown ? -steps * 1.4 : 0;
+        const targetY = goingDown ? 0 : -steps * 1.4;
 
         const wheel = document.createElement('span');
         wheel.className = 'flap-wheel';
         const strip = document.createElement('span');
         strip.className = 'flap-strip';
-        strip.style.transform = 'translateY(0em)';
+        strip.style.transform = `translateY(${startY}em)`;
         strip.style.transition = `transform ${dur}ms cubic-bezier(.25, .85, .35, 1) ${delay}ms`;
-        strip.innerHTML = seq.map((n) => `<span>${n}</span>`).join('');
+        strip.innerHTML = domSeq.map((n) => `<span>${n}</span>`).join('');
         wheel.appendChild(strip);
         wrap.appendChild(wheel);
-        strip.dataset.targetY = String(-steps * 1.4);
+        strip.dataset.targetY = String(targetY);
       } else {
         const sp = document.createElement('span');
         sp.className = 'flap-static';
@@ -1591,7 +1598,7 @@
       setTimeout(() => {
         const sel = CSS.escape ? CSS.escape(sym) : sym.replace(/"/g, '\\"');
         document.querySelectorAll(`[data-px-val="${sel}"]`).forEach((el) => {
-          animatePriceWheel(el, oldTxt, newTxt);
+          animatePriceWheel(el, oldTxt, newTxt, dir);
         });
         document.querySelectorAll(`[data-chg-val="${sel}"]`).forEach((el) => {
           el.className = `text-xs ${(next.chg ?? 0) >= 0 ? 'up' : 'down'}`;
@@ -1602,7 +1609,7 @@
         if (state.drawerSym === sym) {
           const dp = $('#d-price');
           const dc = $('#d-chg');
-          animatePriceWheel(dp, oldTxt, newTxt);
+          animatePriceWheel(dp, oldTxt, newTxt, dir);
           dc.textContent = fmtChg(next.chg);
           dc.className = `text-sm font-semibold tabular-nums ${(next.chg ?? 0) >= 0 ? 'up' : 'down'}`;
           $('#d-asof').textContent = sess.code === 'closed'
