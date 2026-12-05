@@ -157,15 +157,27 @@
   function fmtSize(usd) {
     if (usd == null || !isFinite(usd) || usd <= 0) return '—';
     const yi = usd / 1e8;
-    if (yi >= 10000) return `${(yi / 10000).toFixed(2)}兆`;
-    if (yi >= 100) return `${Math.round(yi).toLocaleString()}億`;
-    return `${yi.toFixed(1)}億`;
+    if (yi >= 10000) return `$${(yi / 10000).toFixed(2)}萬億`;
+    if (yi >= 100) return `$${Math.round(yi).toLocaleString()}億`;
+    if (yi >= 1) return `$${yi.toFixed(1)}億`;
+    const wan = usd / 1e4;
+    if (wan >= 1) return `$${Math.round(wan).toLocaleString()}萬`;
+    return `$${Math.round(usd).toLocaleString()}`;
   }
   function fmtDv(usd) {
     if (usd == null || !isFinite(usd) || usd <= 0) return '—';
-    if (usd >= 1e9) return `$${(usd / 1e9).toFixed(2)}B`;
-    if (usd >= 1e6) return `$${(usd / 1e6).toFixed(1)}M`;
-    return `$${Math.round(usd / 1e3)}K`;
+    const yi = usd / 1e8;
+    if (yi >= 10000) return `$${(yi / 10000).toFixed(2)}萬億`;
+    if (yi >= 100) return `$${yi.toFixed(1)}億`;
+    if (yi >= 1) return `$${yi.toFixed(2)}億`;
+    const wan = usd / 1e4;
+    if (wan >= 1) return `$${Math.round(wan).toLocaleString()}萬`;
+    return `$${Math.round(usd).toLocaleString()}`;
+  }
+  function fmtDvM(m) {
+    if (m == null || !isFinite(m)) return '—';
+    if (m >= 100) return `$${Number((m / 100).toFixed(2))}億`;
+    return `$${Math.round(m * 100).toLocaleString()}萬`;
   }
   function fmtPrice(p) {
     if (p == null || !isFinite(p)) return '—';
@@ -367,42 +379,43 @@
     }
 
     // ---------- 第二層：量化門檻 ----------
-    function checkThreshold(id, name, val, minVal, unit, fmtV, isSoft) {
+    function checkThreshold(id, name, val, minVal, unit, fmtV, isSoft, fmtMin) {
+      const minTxt = fmtMin ? fmtMin(minVal) : `${minVal}${unit}`;
       if (minVal <= 0) {
         rules.push({ id, name, status: 'pass', detail: `${val != null ? fmtV(val) : '—'}（不限制）` });
         return;
       }
       if (val == null || !isFinite(val)) {
-        warns.push({ id, label: `${name}缺失`, detail: `要求 ≥ ${minVal}${unit}` });
-        rules.push({ id, name, status: 'warn', detail: `數據缺失（要求 ≥ ${minVal}${unit}）` });
+        warns.push({ id, label: `${name}缺失`, detail: `要求 ≥ ${minTxt}` });
+        rules.push({ id, name, status: 'warn', detail: `數據缺失（要求 ≥ ${minTxt}）` });
         return;
       }
       if (val >= minVal) {
-        rules.push({ id, name, status: 'pass', detail: `${fmtV(val)} ≥ ${minVal}${unit}` });
+        rules.push({ id, name, status: 'pass', detail: `${fmtV(val)} ≥ ${minTxt}` });
         return;
       }
       const floor = minVal * (1 - p.warnBandPct / 100);
       if (p.warnBandPct > 0 && val >= floor) {
         const diffPct = (((minVal - val) / minVal) * 100).toFixed(1);
-        warns.push({ id, label: `${name}略低(${diffPct}%)`, detail: `${fmtV(val)} 低於門檻 ${minVal}${unit}（差 ${diffPct}%，在 ${p.warnBandPct}% 緩衝帶內）` });
-        rules.push({ id, name, status: 'warn', detail: `${fmtV(val)} 低於門檻 ${minVal}${unit}（差 ${diffPct}%，在 ${p.warnBandPct}% 緩衝帶內，進待覆核）` });
+        warns.push({ id, label: `${name}略低(${diffPct}%)`, detail: `${fmtV(val)} 低於門檻 ${minTxt}（差 ${diffPct}%，在 ${p.warnBandPct}% 緩衝帶內）` });
+        rules.push({ id, name, status: 'warn', detail: `${fmtV(val)} 低於門檻 ${minTxt}（差 ${diffPct}%，在 ${p.warnBandPct}% 緩衝帶內，進待覆核）` });
         return;
       }
-      const obj = { id, label: `${name}不足`, detail: `${fmtV(val)} < 門檻 ${minVal}${unit}`, soft: isSoft };
+      const obj = { id, label: `${name}不足`, detail: `${fmtV(val)} < 門檻 ${minTxt}`, soft: isSoft };
       softFails.push(obj);
-      rules.push({ id, name, status: 'fail', soft: isSoft, detail: `${fmtV(val)} < 門檻 ${minVal}${unit}` });
+      rules.push({ id, name, status: 'fail', soft: isSoft, detail: `${fmtV(val)} < 門檻 ${minTxt}` });
     }
 
     // 市值 / AUM（軟）
     if (isEtf) {
-      checkThreshold('aum', 'ETF 資產規模', sizeYi, p.etfAumB, '億', (v) => `${v.toFixed(1)}億`, true);
+      checkThreshold('aum', 'ETF 資產規模', sizeYi, p.etfAumB, '億', () => fmtSize(e.sizeUsd), true, (m) => `$${m}億`);
     } else {
-      checkThreshold('mcap', '個股市值', sizeYi, p.minMcapB, '億', (v) => `${v.toFixed(1)}億`, true);
+      checkThreshold('mcap', '個股市值', sizeYi, p.minMcapB, '億', () => fmtSize(e.sizeUsd), true, (m) => `$${m}億`);
     }
 
     // 30 日均成交額（核心流動性：若連 500 萬美元都不到不豁免）
     const dvMin = isEtf ? p.etfDvM : p.stockDvM;
-    checkThreshold('dv', '30 日均成交額', dvM, dvMin, 'M', (v) => `$${v.toFixed(1)}M`, false);
+    checkThreshold('dv', '30 日均成交額', dvM, dvMin, '', () => fmtDv(it.dv), false, fmtDvM);
 
     // 30 日均量（軟）
     if (!isEtf) {
@@ -446,7 +459,7 @@
     if (isVa && p.exclVirtualAsset) exitReasons.push(isEtf ? '虛擬資產 ETF' : '虛擬資產個股');
     if (badComp.length && p.exclCompliance) exitReasons.push(badComp[0]);
     if ((it.rs || it.rsUpcoming) && p.exclRsplit) exitReasons.push('反向拆股');
-    if (isEtf && dvM != null && dvM < p.etfDvM * 0.6) exitReasons.push(`ETF 均額跌破准出線（$${(p.etfDvM * 0.6).toFixed(1)}M）`);
+    if (isEtf && dvM != null && dvM < p.etfDvM * 0.6) exitReasons.push(`ETF 均額跌破准出線（${fmtDvM(p.etfDvM * 0.6)}）`);
     if (px != null && px < p.minPrice * 0.8) exitReasons.push(`股價跌破 $${(p.minPrice * 0.8).toFixed(1)}`);
 
     // ---------- 第三層：熱門豁免 & 最終判定 ----------
@@ -464,7 +477,7 @@
         rescued = true;
         rules.push({
           id: 'hotRescue', name: '熱門豁免', status: 'hot',
-          detail: `${it.hotList ? '年輕人熱門清單' : `30 日均額 ${fmtDv(it.dv)} ≥ $${p.hotDvM}M`}，軟門檻（${softFails.map((x) => x.label).join('、')}）降為待覆核，不錯殺`
+          detail: `${it.hotList ? '年輕人熱門清單' : `30 日均額 ${fmtDv(it.dv)} ≥ ${fmtDvM(p.hotDvM)}`}，軟門檻（${softFails.map((x) => x.label).join('、')}）降為待覆核，不錯殺`
         });
       } else {
         decision = 'reject';
@@ -1124,7 +1137,7 @@
       const ctx = canvas.getContext('2d');
       ctx.scale(dpr, dpr);
       const W = rect.width, H = rect.height;
-      const padL = 8, padR = 54, padT = 10, padB = 18;
+      const padL = 8, padR = 64, padT = 10, padB = 18;
       const chartH = (H - padT - padB) * 0.64;
       const volTop = padT + chartH + 14;
       const volH = H - padB - volTop;
@@ -1209,7 +1222,7 @@
     draw(-1);
     const onMove = (x) => {
       const r = canvas.getBoundingClientRect();
-      const idx = Math.floor(((x - r.left - 8) / (r.width - 62)) * bars.length);
+      const idx = Math.floor(((x - r.left - 8) / (r.width - 72)) * bars.length);
       draw(idx >= 0 && idx < bars.length ? idx : -1);
     };
     canvas.onmousemove = (ev) => onMove(ev.clientX);
@@ -1392,13 +1405,13 @@
   function renderRulesAndSources() {
     const g = PRESETS.growth, c = PRESETS.conservative;
     const rows = [
-      ['個股市值', `≥ ${g.minMcapB} 億美元`, `≥ ${c.minMcapB} 億美元`],
-      ['個股 30 日均成交額', `≥ ${g.stockDvM} 百萬美元`, `≥ ${c.stockDvM} 百萬美元`],
+      ['個股市值', `≥ $${g.minMcapB}億`, `≥ $${c.minMcapB}億`],
+      ['個股 30 日均成交額', `≥ ${fmtDvM(g.stockDvM)}`, `≥ ${fmtDvM(c.stockDvM)}`],
       ['個股 30 日均成交量', '不限制', `≥ ${c.stockSvW} 萬股`],
       ['收盤價', `≥ $${g.minPrice}`, `≥ $${c.minPrice}`],
       ['上市滿月數', `≥ ${g.minMonths} 個月`, `≥ ${c.minMonths} 個月`],
-      ['ETF 資產規模 / 均額', `≥ ${g.etfAumB} 億 / ≥ ${g.etfDvM}M`, `≥ ${c.etfAumB} 億 / ≥ ${c.etfDvM}M`],
-      ['高成交熱門豁免線', `≥ $${g.hotDvM}M / 日`, `≥ $${c.hotDvM}M / 日`],
+      ['ETF 資產規模 / 均額', `≥ $${g.etfAumB}億 / ≥ ${fmtDvM(g.etfDvM)}`, `≥ $${c.etfAumB}億 / ≥ ${fmtDvM(c.etfDvM)}`],
+      ['高成交熱門豁免線', `≥ ${fmtDvM(g.hotDvM)} / 日`, `≥ ${fmtDvM(c.hotDvM)} / 日`],
       ['高收益債 ETF', '允許', '排除'],
     ];
     $('#preset-table').innerHTML = `<thead><tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 text-left"><th class="py-2">項目</th><th class="py-2 text-emerald-700 dark:text-emerald-400">Nora-AI 成長版（預設）</th><th class="py-2">藍籌保守版</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${rows.map((r) => `<tr><td class="py-2.5 font-medium">${r[0]}</td><td class="py-2.5 font-semibold text-emerald-700 dark:text-emerald-400">${r[1]}</td><td class="py-2.5">${r[2]}</td></tr>`).join('')}</tbody>`;
@@ -1722,7 +1735,7 @@
       '收盤價(USD)': e.it.px ?? '',
       '當日漲跌(%)': e.it.chg ?? '',
       '市值/AUM(億美元)': e.sizeUsd != null ? Number((e.sizeUsd / 1e8).toFixed(2)) : '',
-      '30日均成交額(百萬美元)': e.it.dv != null ? Number((e.it.dv / 1e6).toFixed(2)) : '',
+      '30日均成交額(萬美元)': e.it.dv != null ? Math.round(e.it.dv / 1e4) : '',
       '上市/成立日': e.it.ld || '',
       '上市日來源': e.it.lsrc || '',
       '熱門標的': e.isHot ? '是' : '',
