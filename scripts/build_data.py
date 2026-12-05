@@ -479,6 +479,46 @@ def nasdaq_etf_aum(sym: str):
     return {"checked": TODAY.isoformat(), "aum": aum}
 
 
+RE_CJK = re.compile(r"[\u4e00-\u9fff]")
+
+
+def fetch_cn_names_tencent(symbols: list[str], cache: dict) -> dict:
+    """批次從騰訊財經免費介面補齊美股與 ETF 中文名稱（每批 80 檔）。"""
+    need = [s for s in symbols if s not in cache]
+    if not need:
+        return cache
+
+    def _batch(batch: list[str]) -> dict:
+        codes = ["us" + s for s in batch]
+        url = "https://qt.gtimg.cn/q=" + urllib.parse.quote(",".join(codes))
+        raw = http_get(url, headers={"Accept": "*/*"}, timeout=10, retries=1)
+        out = {}
+        if not raw:
+            return out
+        txt = raw.decode("gbk", "replace")
+        for line in txt.splitlines():
+            m = re.match(r'^v_us([^=]+)="([^"]*)"', line.strip())
+            if not m:
+                continue
+            sym = m.group(1)
+            parts = m.group(2).split("~")
+            if len(parts) > 2:
+                name = parts[1].strip()
+                if name and RE_CJK.search(name):
+                    out[sym] = name
+        return out
+
+    batches = [need[i:i + 80] for i in range(0, len(need), 80)]
+    added = 0
+    with cf.ThreadPoolExecutor(max_workers=8) as ex:
+        for res in ex.map(_batch, batches):
+            for k, v in res.items():
+                cache[k] = v
+                added += 1
+    log(f"騰訊財經中文名稱補齊：新增 {added} 檔，快取共 {len(cache)} 檔")
+    return cache
+
+
 EIGHTK_ITEMS = {
     "1.03": "bk",    # Bankruptcy or Receivership
     "3.01": "dl",    # Notice of Delisting / Failure to Satisfy Listing Rule
@@ -819,6 +859,15 @@ def main() -> int:
         for k in [k for k, v in it.items() if v in (None, "", [], {})]:
             if k not in ("k8",):
                 it.pop(k, None)
+
+    # ---- 中文名稱快取（騰訊財經批次補齊）----
+    cn_cache_path = os.path.join(CACHE_DIR, "cn_names.json")
+    cn_cache = load_json(cn_cache_path, {})
+    cn_cache = fetch_cn_names_tencent(list(universe.keys()), cn_cache)
+    save_json(cn_cache_path, cn_cache, compact=True)
+    for sym, it in universe.items():
+        if sym in cn_cache:
+            it["cn"] = cn_cache[sym]
 
     items = sorted(universe.values(), key=lambda x: -(x.get("dv") or 0))
     as_of = max((it.get("asof") or "" for it in items), default="") or TODAY.isoformat()

@@ -575,6 +575,7 @@
     if (q) {
       out = out.filter((e) =>
         e.it.s.toLowerCase().includes(q) ||
+        (e.it.cn || '').toLowerCase().includes(q) ||
         (e.it.n || '').toLowerCase().includes(q) ||
         (e.it.sec || '').toLowerCase().includes(q) ||
         (e.it.ind || '').toLowerCase().includes(q) ||
@@ -662,6 +663,7 @@
         <td class="td">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="font-bold text-slate-900 dark:text-white">${esc(it.s)}</span>
+            ${it.cn ? `<span class="text-xs font-medium text-slate-700 dark:text-slate-200">${esc(it.cn)}</span>` : ''}
             ${inlineTags}
           </div>
           <div class="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[260px]">${esc(it.n)} <span class="text-slate-400">· ${esc(it.ex || '—')}</span></div>
@@ -697,6 +699,7 @@
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="font-bold text-base">${esc(it.s)}</span>
+              ${it.cn ? `<span class="text-xs font-medium text-slate-700 dark:text-slate-200">${esc(it.cn)}</span>` : ''}
               ${it.t === 'etf' ? '<span class="tag tag-etf">ETF</span>' : ''}
               ${e.isVa ? '<span class="tag tag-va">₿ 虛擬資產</span>' : ''}
               ${e.isHot ? '<span class="tag tag-hot">🔥</span>' : ''}
@@ -738,6 +741,7 @@
     if (q) {
       out = out.filter((e) =>
         e.it.s.toLowerCase().includes(q) ||
+        (e.it.cn || '').toLowerCase().includes(q) ||
         (e.it.n || '').toLowerCase().includes(q) ||
         (e.it.fn || '').toLowerCase().includes(q) ||
         (e.it.cat || '').toLowerCase().includes(q)
@@ -780,6 +784,7 @@
         <td class="td">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="font-bold text-slate-900 dark:text-white">${esc(it.s)}</span>
+            ${it.cn ? `<span class="text-xs font-medium text-slate-700 dark:text-slate-200">${esc(it.cn)}</span>` : ''}
             ${inlineTags}
           </div>
           <div class="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[280px]">${esc(it.n)} <span class="text-slate-400">· ${esc(it.ex || '—')}</span></div>
@@ -814,6 +819,7 @@
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="font-bold text-base">${esc(it.s)}</span>
+              ${it.cn ? `<span class="text-xs font-medium text-slate-700 dark:text-slate-200">${esc(it.cn)}</span>` : ''}
               <span class="tag tag-va">₿ 虛擬資產</span>
               ${it.t === 'etf' ? '<span class="tag tag-etf">ETF</span>' : '<span class="tag tag-muted">個股</span>'}
               ${badgeHtml(e.decision)}
@@ -858,7 +864,7 @@
 
     $('#d-symbol').textContent = sym;
     $('#d-badge').innerHTML = badgeHtml(e.decision) + (e.isVa ? ' <span class="tag tag-va">₿ 虛擬資產</span>' : '');
-    $('#d-name').textContent = `${it.n} · ${it.ex || '—'}${it.sec ? ` · ${it.sec}` : ''}${it.cat ? ` · ${it.cat}` : ''}`;
+    $('#d-name').textContent = `${it.cn ? `${it.cn} · ` : ''}${it.n} · ${it.ex || '—'}${it.sec ? ` · ${it.sec}` : ''}${it.cat ? ` · ${it.cat}` : ''}`;
     $('#d-price').textContent = fmtPrice(q ? q.px : it.px);
     const chg = q ? q.chg : it.chg;
     $('#d-chg').textContent = fmtChg(chg);
@@ -1245,7 +1251,7 @@
     const extraSources = [
       { name: 'StockAnalysis ETF Screener API', use: '批次抓取全量 ETF 資產規模 (AUM)、分類、資產類別與成立日（免 Key）', url: 'https://stockanalysis.com/etf/screener/' },
       { name: 'Nasdaq ETF Summary API（備援）', use: '針對 StockAnalysis 未收錄或缺失 AUM 的 ETF／ETV，補抓官方 TotalAssets 資產規模', url: 'https://www.nasdaq.com/market-activity/funds-and-etfs' },
-      { name: '騰訊財經盤中即時報價 (JSONP)', use: '點擊「盤中即時價」時即時刷新本頁美股顯示股價與漲跌幅（免 Key）', url: 'https://gu.qq.com/' },
+      { name: '騰訊財經美股行情與中文名 API (JSONP)', use: '自動每 8 秒刷新本頁即時股價與漲跌幅，並批次補齊美股／ETF 中文名稱（免 Key）', url: 'https://gu.qq.com/' },
     ];
     const allSources = [...(m.sources || [])];
     for (const es of extraSources) {
@@ -1411,7 +1417,8 @@
     const active = state.evals.filter((e) => !e.deduped);
     const toRow = (e) => ({
       '代號': e.it.s,
-      '名稱': e.it.n,
+      '中文名稱': e.it.cn || '',
+      '英文名稱': e.it.n,
       '類型': e.it.t === 'etf' ? 'ETF' : (e.it.st === 'adr' ? 'ADR' : '普通股'),
       '交易所': e.it.ex || '',
       '收盤價(USD)': e.it.px ?? '',
