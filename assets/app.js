@@ -106,6 +106,8 @@
     barsPromise: null,
     preset: 'growth',
     params: { ...PRESETS.growth },
+    customSchemes: [],
+    evalCache: new Map(),
     draftParams: null,
     recalcBusy: false,
     evals: [],
@@ -129,8 +131,24 @@
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => Array.from(document.querySelectorAll(s));
 
+  function paramsEqual(a, b) {
+    const keys = Object.keys(PRESETS.growth).filter((k) => k !== 'name');
+    return keys.every((k) => a?.[k] === b?.[k]);
+  }
+  function getSchemeById(id) {
+    if (PRESETS[id]) return { id, name: PRESETS[id].name, params: { ...PRESETS[id] }, isCustom: false };
+    const found = state.customSchemes.find((s) => s.id === id);
+    return found ? { ...found, isCustom: true } : null;
+  }
+  function nextAutoSchemeName() {
+    const used = new Set(state.customSchemes.map((s) => s.name));
+    let i = 1;
+    while (used.has(`自訂方案 ${i}`)) i++;
+    return `自訂方案 ${i}`;
+  }
+
   // =========================================================================
-  // 2. 本機持久化（持倉星號、備註、自訂門檻）
+  // 2. 本機持久化（收藏星號、備註、自訂方案與門檻）
   // =========================================================================
   function loadLocal() {
     try {
@@ -138,10 +156,30 @@
       if (Array.isArray(h)) state.holdings = new Set(h);
       const n = JSON.parse(localStorage.getItem('nora_notes') || '{}');
       if (n && typeof n === 'object') state.notes = n;
-      const savedPreset = localStorage.getItem('nora_preset');
-      if (savedPreset && PRESETS[savedPreset]) state.preset = savedPreset;
+      const savedSchemes = JSON.parse(localStorage.getItem('nora_custom_schemes') || '[]');
+      if (Array.isArray(savedSchemes)) {
+        state.customSchemes = savedSchemes
+          .filter((s) => s && s.id && s.name && s.params)
+          .map((s) => ({ id: String(s.id), name: String(s.name), params: { ...PRESETS.growth, ...s.params } }));
+      }
+      const savedPreset = localStorage.getItem('nora_preset') || 'growth';
       const savedParams = JSON.parse(localStorage.getItem('nora_params') || 'null');
-      state.params = { ...PRESETS[state.preset], ...(savedParams || {}) };
+      const matched = getSchemeById(savedPreset);
+      if (matched) {
+        if (!matched.isCustom && savedParams && !paramsEqual(PRESETS[savedPreset], { ...PRESETS[savedPreset], ...savedParams })) {
+          // 自動遷移舊版未命名的自訂調整為「自訂方案 1」，避免流失
+          const migrated = { id: `custom_${Date.now()}`, name: nextAutoSchemeName(), params: { ...PRESETS[savedPreset], ...savedParams } };
+          state.customSchemes.push(migrated);
+          state.preset = migrated.id;
+          state.params = { ...migrated.params };
+        } else {
+          state.preset = matched.id;
+          state.params = { ...matched.params };
+        }
+      } else {
+        state.preset = 'growth';
+        state.params = { ...PRESETS.growth };
+      }
     } catch {}
   }
   function saveLocal() {
@@ -150,6 +188,7 @@
       localStorage.setItem('nora_notes', JSON.stringify(state.notes));
       localStorage.setItem('nora_preset', state.preset);
       localStorage.setItem('nora_params', JSON.stringify(state.params));
+      localStorage.setItem('nora_custom_schemes', JSON.stringify(state.customSchemes));
     } catch {}
   }
 
@@ -535,6 +574,70 @@
       }
     }
     state.evals = list;
+    state.evalCache.set(state.preset, list);
+  }
+
+  function renderPresetBar() {
+    const box = $('#preset-seg');
+    if (!box) return;
+    const builtIn = [
+      { id: 'growth', name: PRESETS.growth.name, isCustom: false },
+      { id: 'conservative', name: PRESETS.conservative.name, isCustom: false },
+    ];
+    const all = [...builtIn, ...state.customSchemes.map((s) => ({ ...s, isCustom: true }))];
+    box.innerHTML = all.map((s) => {
+      const act = s.id === state.preset ? 'active' : '';
+      if (!s.isCustom) {
+        return `<button type="button" data-preset="${esc(s.id)}" class="seg-btn ${act}">${esc(s.name)}</button>`;
+      }
+      return `<span class="inline-flex items-center">
+        <button type="button" data-preset="${esc(s.id)}" class="seg-btn ${act} inline-flex items-center gap-1.5 pr-1.5">
+          <span>${esc(s.name)}</span>
+          <span data-del-scheme="${esc(s.id)}" class="w-4 h-4 rounded-full inline-grid place-items-center text-[10px] opacity-55 hover:opacity-100 hover:bg-black/10 dark:hover:bg-white/15" title="刪除此自訂方案" aria-label="刪除 ${esc(s.name)}">✕</span>
+        </button>
+      </span>`;
+    }).join('');
+  }
+
+  function switchScheme(id) {
+    const scheme = getSchemeById(id);
+    if (!scheme) return;
+    state.preset = scheme.id;
+    state.params = { ...scheme.params };
+    saveLocal();
+    // 已計算過的方案直接從記憶體快取瞬間切換，完全免重算
+    if (state.evalCache.has(scheme.id)) {
+      state.evals = state.evalCache.get(scheme.id);
+    } else {
+      evaluateAll();
+    }
+    state.filters.page = 1;
+    applyFilters();
+    renderPresetBar();
+    renderList();
+    syncDynamicParamTexts();
+    renderRulesAndSources();
+    if (state.nav === 'hot') renderHotStocks();
+    if (state.nav === 'va') renderVirtualAssets();
+    if (state.nav === 'excl') renderExclusions();
+    if (state.drawerSym) openDrawer(state.drawerSym);
+    toast(`已切換至「${scheme.name}」`);
+  }
+
+  function deleteCustomScheme(id) {
+    const idx = state.customSchemes.findIndex((s) => s.id === id);
+    if (idx < 0) return;
+    const removed = state.customSchemes[idx];
+    state.customSchemes.splice(idx, 1);
+    state.evalCache.delete(id);
+    if (state.preset === id) {
+      const fallback = state.customSchemes[idx - 1]?.id || state.customSchemes[0]?.id || 'growth';
+      switchScheme(fallback);
+    } else {
+      saveLocal();
+      renderPresetBar();
+    }
+    toast(`已刪除自訂方案「${removed.name}」`);
   }
 
   // =========================================================================
@@ -690,7 +793,7 @@
       const on = (k === 'hot' && f.hotOnly && f.status === 'pool') || (!f.hotOnly && k === f.status);
       b.classList.toggle('active', on);
     });
-    const isCustom = Object.keys(PRESETS[state.preset]).some((k) => k !== 'name' && state.params[k] !== PRESETS[state.preset][k]);
+    const isCustom = Boolean(getSchemeById(state.preset)?.isCustom);
     $('#custom-dot').classList.toggle('hidden', !isCustom);
     syncSortHeaders('[data-sort-col]', 'sortCol', f.sort, f.sortDir, $('#sort'));
 
@@ -1459,7 +1562,19 @@
 
   function renderParamForm() {
     const src = state.draftParams || state.params;
-    $('#param-form').innerHTML = PARAM_SPEC.map((g) => `
+    const curScheme = getSchemeById(state.preset);
+    const isCustom = Boolean(curScheme?.isCustom);
+    const nextName = nextAutoSchemeName();
+    const schemeBlock = `
+      <div class="rounded-2xl p-3.5 bg-[#f8f9fa] dark:bg-[#161922] border border-slate-200/70 dark:border-white/10 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <label for="param-scheme-name" class="text-xs font-semibold text-[#121317] dark:text-white">儲存為自訂方案名稱</label>
+          <span class="text-[11px] text-slate-400">${isCustom ? '目前為自訂方案' : `基準：${esc(curScheme?.name || 'Nora-AI 成長版')}`}</span>
+        </div>
+        <input id="param-scheme-name" type="text" maxlength="20" value="${isCustom ? esc(curScheme.name) : ''}" placeholder="例如：高流動科技池（留空自動命名為「${esc(nextName)}」）" class="input py-1.5 text-xs" />
+        <p class="text-[11px] text-[#5f6368] dark:text-slate-400 leading-relaxed">${isCustom ? '點「套用並重新計算」會更新此方案；或點「另存新方案」保留原版並建立新版本。切換方案時免重算。' : '調整參數並套用後會自動另存為獨立自訂方案，原本的內建方案不受影響，日後可隨時免重算來回切換。'}</p>
+      </div>`;
+    $('#param-form').innerHTML = schemeBlock + PARAM_SPEC.map((g) => `
       <div class="space-y-3">
         <div class="text-xs font-bold uppercase tracking-wider text-slate-400">${g.group}</div>
         ${g.items.map((it) => it.type === 'bool' ? `
@@ -1478,6 +1593,8 @@
     const key = typeof focusKey === 'string' ? focusKey : null;
     state.draftParams = { ...state.params };
     renderParamForm();
+    const isCustom = Boolean(getSchemeById(state.preset)?.isCustom);
+    $('#btn-save-as-scheme')?.classList.toggle('hidden', !isCustom);
     $('#sheet-backdrop').classList.remove('hidden');
     $('#sheet').classList.remove('translate-x-full');
     if (key) {
@@ -1546,7 +1663,7 @@
     }
   }
 
-  function runRecalcWithAnimation(nextParams) {
+  function runRecalcWithAnimation(nextParams, opts = {}) {
     if (state.recalcBusy) return;
     const prevParams = { ...state.params };
     const before = getPoolCounts();
@@ -1596,6 +1713,7 @@
     const startTs = performance.now();
     let computed = false;
     let after = before;
+    let savedSchemeName = getSchemeById(state.preset)?.name || '自訂方案';
 
     // 分段擬真進度曲線：前期快、風控與量化重算段穩健推進、95%~100% 略微停頓結算
     const curve = (t) => {
@@ -1636,9 +1754,28 @@
 
       if (!computed && pct >= 95) {
         computed = true;
+        const curScheme = getSchemeById(state.preset);
+        const cleanName = (opts.schemeName || '').trim();
+        const shouldCreateNew = Boolean(opts.saveAsNew) || (!curScheme?.isCustom && (diffs.length > 0 || cleanName));
+        if (shouldCreateNew) {
+          const newId = `custom_${Date.now()}`;
+          const newName = cleanName || nextAutoSchemeName();
+          state.customSchemes.push({ id: newId, name: newName, params: { ...nextParams } });
+          state.preset = newId;
+          savedSchemeName = newName;
+        } else if (curScheme?.isCustom) {
+          const target = state.customSchemes.find((s) => s.id === curScheme.id);
+          if (target) {
+            if (cleanName) target.name = cleanName;
+            target.params = { ...nextParams };
+            savedSchemeName = target.name;
+          }
+          state.evalCache.delete(curScheme.id);
+        }
         state.params = { ...nextParams };
         saveLocal();
         recompute();
+        renderPresetBar();
         after = getPoolCounts();
       }
 
@@ -1651,7 +1788,7 @@
         setTimeout(() => {
           state.recalcBusy = false;
           const sec = (TOTAL_MS / 1000).toFixed(1);
-          $('#recalc-elapsed').textContent = `全市場 ${totalItems.toLocaleString()} 檔重算完成（耗時 ${sec} 秒）`;
+          $('#recalc-elapsed').textContent = `方案「${savedSchemeName}」已儲存並生效（耗時 ${sec} 秒，日後切換免重算）`;
           const deltaBadge = (d, invert = false) => {
             if (!d) return '<span class="text-[11px] text-slate-400">無變動</span>';
             const pos = d > 0;
@@ -2273,13 +2410,16 @@
     $('#va-pg-prev').addEventListener('click', () => { if (state.vaFilters.page > 1) { state.vaFilters.page--; renderVirtualAssets(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
     $('#va-pg-next').addEventListener('click', () => { state.vaFilters.page++; renderVirtualAssets(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
 
-    $$('[data-preset]').forEach((b) => b.addEventListener('click', () => {
-      state.preset = b.dataset.preset;
-      state.params = { ...PRESETS[state.preset] };
-      saveLocal();
-      recompute();
-      toast(`已切換至「${PRESETS[state.preset].name}」`);
-    }));
+    $('#preset-seg')?.addEventListener('click', (ev) => {
+      const del = ev.target.closest('[data-del-scheme]');
+      if (del) {
+        ev.stopPropagation();
+        deleteCustomScheme(del.dataset.delScheme);
+        return;
+      }
+      const btn = ev.target.closest('[data-preset]');
+      if (btn) switchScheme(btn.dataset.preset);
+    });
     $$('[data-asset]').forEach((b) => b.addEventListener('click', () => {
       state.filters.asset = b.dataset.asset; state.filters.page = 1; applyFilters(); renderList();
     }));
@@ -2345,7 +2485,8 @@
     $('#sheet-backdrop').addEventListener('click', closeSheet);
     $$('[data-close-sheet]').forEach((b) => b.addEventListener('click', closeSheet));
     $('#btn-reset-params').addEventListener('click', () => {
-      state.draftParams = { ...PRESETS[state.preset] };
+      const base = PRESETS[state.preset] || PRESETS.growth;
+      state.draftParams = { ...base };
       renderParamForm();
       toast('已恢復方案預設值，點下方「套用並重新計算」生效');
     });
@@ -2365,14 +2506,25 @@
       btn.classList.toggle('on', state.draftParams[k]);
       btn.setAttribute('aria-checked', String(state.draftParams[k]));
     });
-    $('#btn-apply-params')?.addEventListener('click', () => {
+    const collectDraftParams = () => {
       const next = { ...(state.draftParams || state.params) };
-      // 同步讀取目前輸入框數值，避免未失焦漏抓
       $$('#param-form input[data-param]').forEach((inp) => {
         const v = Number(inp.value);
         if (inp.value !== '' && !isNaN(v) && v >= 0) next[inp.dataset.param] = v;
       });
-      runRecalcWithAnimation(next);
+      return next;
+    };
+    $('#btn-apply-params')?.addEventListener('click', () => {
+      const next = collectDraftParams();
+      const schemeName = ($('#param-scheme-name')?.value || '').trim();
+      runRecalcWithAnimation(next, { schemeName, saveAsNew: false });
+    });
+    $('#btn-save-as-scheme')?.addEventListener('click', () => {
+      const next = collectDraftParams();
+      const curName = getSchemeById(state.preset)?.name || '';
+      let schemeName = ($('#param-scheme-name')?.value || '').trim();
+      if (!schemeName || schemeName === curName) schemeName = nextAutoSchemeName();
+      runRecalcWithAnimation(next, { schemeName, saveAsNew: true });
     });
     $('#btn-recalc-ack')?.addEventListener('click', closeRecalcModal);
 
@@ -2387,6 +2539,7 @@
   function toggleHolding(sym) {
     if (state.holdings.has(sym)) { state.holdings.delete(sym); toast(`已取消收藏：${sym}`); }
     else { state.holdings.add(sym); toast(`已加入我的收藏：${sym}`, 'ok'); }
+    state.evalCache.clear();
     saveLocal();
     recompute();
   }
@@ -2519,6 +2672,7 @@
       evaluateAll();
       applyFilters();
       syncDynamicParamTexts();
+      renderPresetBar();
       renderRulesAndSources();
       $('#view-loading').classList.add('hidden');
       switchNav('list');
