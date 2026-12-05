@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NCB 美股核心交易池篩選器</title>
   <meta name="description" content="NCB 美股核心交易池篩選器：每日自動更新 NYSE / NASDAQ 全量真實行情，排除複雜公司行動，保留熱門成長股。" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%231a73e8'/><path d='M22 68 L42 46 L56 58 L78 32' stroke='white' stroke-width='9' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/logo-mark-32.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/logo-mark-192.png" />
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -32,9 +34,7 @@
   <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur border-b border-slate-200 dark:border-slate-800">
     <div class="max-w-[1400px] mx-auto px-4 sm:px-6 h-16 flex items-center gap-3">
       <div class="flex items-center gap-3 min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand to-brand-violet grid place-items-center text-white shadow-sm shrink-0">
-          <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16l5-5 3.5 3L20 7"/><path d="M14 7h6v6"/></svg>
-        </div>
+        <img src="assets/img/logo-mark-192.png" alt="Nora-AI" class="w-9 h-9 rounded-xl shadow-sm shrink-0 object-contain" />
         <div class="min-w-0">
           <h1 class="text-[15px] sm:text-base font-bold tracking-tight truncate">NCB 美股核心交易池</h1>
           <p id="data-stamp" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">載入數據中…</p>
