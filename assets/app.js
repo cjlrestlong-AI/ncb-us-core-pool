@@ -947,10 +947,11 @@
       reject: 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200',
     }[stance];
 
+    const geminiIco = `<span class="gemini-neon-badge" aria-hidden="true"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5 text-white" fill="currentColor"><path d="M12 2c.6 5.2 4.8 9.4 10 10-5.2.6-9.4 4.8-10 10-.6-5.2-4.8-9.4-10-10 5.2-.6 9.4-4.8 10-10z"/></svg></span>`;
     const html = `
       <div class="rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/25 p-4 space-y-3 text-xs leading-relaxed">
         <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span class="font-bold text-indigo-900 dark:text-indigo-200">🤖 AI 覆核方案與決策建議</span>
+          <span class="inline-flex items-center gap-2 font-bold text-indigo-950 dark:text-indigo-100">${geminiIco}<span>Gemini 4 Neon · AI 覆核方案與決策建議</span></span>
           <span class="px-2.5 py-0.5 rounded-full font-semibold ${badgeStyle}">${esc(stanceLabel)}</span>
         </div>
         ${glossary.length ? `<div class="space-y-1 text-slate-700 dark:text-slate-300 bg-white/75 dark:bg-slate-900/60 rounded-xl p-2.5 border border-slate-200/70 dark:border-slate-800">${glossary.map((g) => `<div>${g}</div>`).join('')}</div>` : ''}
@@ -1426,59 +1427,138 @@
     });
   }
 
-  function triggerRowBreathe(el, cls, delayMs = 0) {
+  function triggerRowTick(el, cls) {
     if (!el) return;
-    el.classList.remove('row-breathe-up', 'row-breathe-down', 'row-breathe-tide');
-    el.style.animationDelay = delayMs ? `${delayMs}ms` : '';
+    el.classList.remove('row-tick-up', 'row-tick-down');
     void el.offsetWidth;
     el.classList.add(cls);
   }
 
-  function applyLiveQuotePatch(qMap) {
-    const syms = Object.keys(qMap);
-    let upCnt = 0, downCnt = 0;
-    syms.forEach((sym, idx) => {
+  function animatePriceWheel(el, oldTxt, newTxt, dir) {
+    if (!el) return;
+    if (el._flapTimer) { clearTimeout(el._flapTimer); el._flapTimer = null; }
+    if (!oldTxt || oldTxt === newTxt || oldTxt === '—') {
+      el.textContent = newTxt;
+      return;
+    }
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      el.textContent = newTxt;
+      return;
+    }
+
+    // 右對齊比對，只滾動有變動的數字位數，並滾過所有中間數字（例如 1→2→3→...→9）
+    const maxLen = Math.max(oldTxt.length, newTxt.length);
+    const padOld = oldTxt.padStart(maxLen, ' ');
+    const padNew = newTxt.padStart(maxLen, ' ');
+    const dirCls = dir > 0 ? 'tick-up' : (dir < 0 ? 'tick-down' : '');
+    let maxDur = 360;
+    let wheelIdx = 0;
+
+    const wrap = document.createElement('span');
+    wrap.className = 'flap-wrap';
+
+    for (let i = 0; i < maxLen; i++) {
+      const chNew = padNew[i];
+      if (chNew === ' ') continue;
+      const chOld = padOld[i];
+      const isDigitNew = chNew >= '0' && chNew <= '9';
+      const isDigitOld = chOld >= '0' && chOld <= '9';
+
+      if (isDigitNew && isDigitOld && chOld !== chNew) {
+        const d0 = Number(chOld), d1 = Number(chNew);
+        const step = d1 > d0 ? 1 : -1;
+        const seq = [];
+        for (let d = d0; d !== d1; d += step) seq.push(d);
+        seq.push(d1);
+
+        const steps = seq.length - 1;
+        const dur = 240 + steps * 48; // 1→9 共 8 步約 624ms，清晰呈現輪盤滾過 2..8
+        const delay = wheelIdx * 28;
+        wheelIdx++;
+        if (dur + delay > maxDur) maxDur = dur + delay;
+
+        const wheel = document.createElement('span');
+        wheel.className = `flap-wheel ${dirCls}`;
+        const strip = document.createElement('span');
+        strip.className = 'flap-strip';
+        strip.style.transform = 'translateY(0em)';
+        strip.style.transition = `transform ${dur}ms cubic-bezier(.22, 1, .36, 1) ${delay}ms`;
+        strip.innerHTML = seq.map((n) => `<span>${n}</span>`).join('');
+        wheel.appendChild(strip);
+        wrap.appendChild(wheel);
+        strip.dataset.targetY = String(-steps * 1.25);
+      } else {
+        const sp = document.createElement('span');
+        sp.className = 'flap-static';
+        sp.textContent = chNew;
+        wrap.appendChild(sp);
+      }
+    }
+
+    el.innerHTML = '';
+    el.appendChild(wrap);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        wrap.querySelectorAll('.flap-strip').forEach((st) => {
+          st.style.transform = `translateY(${st.dataset.targetY}em)`;
+        });
+      });
+    });
+
+    el._flapTimer = setTimeout(() => {
+      el.textContent = newTxt;
+      el._flapTimer = null;
+    }, maxDur + 420);
+  }
+
+  function applyLiveQuotePatch(qMap, orderedSyms) {
+    const list = orderedSyms && orderedSyms.length ? orderedSyms : Object.keys(qMap);
+    let cascadeIdx = 0;
+
+    list.forEach((sym) => {
       const next = qMap[sym];
+      if (!next) return;
       const prev = state.liveQuotes[sym];
       const baseItem = state.items.find((x) => x.s === sym);
       if (next.cn && baseItem && !baseItem.cn) baseItem.cn = next.cn;
+
       const oldPx = prev ? prev.px : baseItem?.px;
+      const oldTxt = fmtPrice(oldPx);
+      const newTxt = fmtPrice(next.px);
       state.liveQuotes[sym] = next;
 
-      if ((next.chg ?? 0) > 0) upCnt++;
-      else if ((next.chg ?? 0) < 0) downCnt++;
+      const changed = oldPx == null || next.px !== oldPx;
+      const firstTick = !prev;
+      if (!changed && !firstTick) return;
 
-      let animCls = 'row-breathe-tide';
-      if (oldPx != null && next.px !== oldPx) {
-        animCls = next.px > oldPx ? 'row-breathe-up' : 'row-breathe-down';
-      } else if ((next.chg ?? 0) !== 0 && !prev) {
-        animCls = next.chg > 0 ? 'row-breathe-up' : 'row-breathe-down';
-      }
+      const dir = oldPx != null && next.px !== oldPx
+        ? (next.px > oldPx ? 1 : -1)
+        : ((next.chg ?? 0) >= 0 ? 1 : -1);
+      const tickCls = dir >= 0 ? 'row-tick-up' : 'row-tick-down';
+      const delayMs = cascadeIdx * 50; // 由上而下每列 50ms 瀑布依序刷過
+      cascadeIdx++;
 
-      const sel = CSS.escape ? CSS.escape(sym) : sym.replace(/"/g, '\\"');
-      document.querySelectorAll(`[data-px-val="${sel}"]`).forEach((el) => { el.textContent = fmtPrice(next.px); });
-      document.querySelectorAll(`[data-chg-val="${sel}"]`).forEach((el) => {
-        el.className = `text-xs ${(next.chg ?? 0) >= 0 ? 'up' : 'down'}`;
-        el.innerHTML = `${fmtChg(next.chg)} <span class="text-[10px] text-emerald-500">●</span>`;
-      });
-      // 整列慢速呼吸（依列序微幅錯開，形成整個盤面的海浪呼吸感）
-      const delayMs = animCls === 'row-breathe-tide' ? Math.min(idx * 28, 900) : Math.min(idx * 16, 400);
-      document.querySelectorAll(`.row[data-open="${sel}"]`).forEach((row) => triggerRowBreathe(row, animCls, delayMs));
+      setTimeout(() => {
+        const sel = CSS.escape ? CSS.escape(sym) : sym.replace(/"/g, '\\"');
+        document.querySelectorAll(`[data-px-val="${sel}"]`).forEach((el) => {
+          animatePriceWheel(el, oldTxt, newTxt, dir);
+        });
+        document.querySelectorAll(`[data-chg-val="${sel}"]`).forEach((el) => {
+          el.className = `text-xs ${(next.chg ?? 0) >= 0 ? 'up' : 'down'}`;
+          el.innerHTML = `${fmtChg(next.chg)} <span class="text-[10px] text-emerald-500">●</span>`;
+        });
+        document.querySelectorAll(`.row[data-open="${sel}"]`).forEach((row) => triggerRowTick(row, tickCls));
 
-      if (state.drawerSym === sym) {
-        const dp = $('#d-price');
-        const dc = $('#d-chg');
-        dp.textContent = fmtPrice(next.px);
-        dc.textContent = fmtChg(next.chg);
-        dc.className = `text-sm font-semibold tabular-nums ${(next.chg ?? 0) >= 0 ? 'up' : 'down'}`;
-        $('#d-asof').textContent = `盤中即時 ${new Date().toLocaleTimeString('zh-Hant', { hour12: false })}`;
-      }
-    });
-
-    // 同步頂部全市場呼吸光帶的多空色調
-    $$('[data-market-breath]').forEach((bar) => {
-      bar.classList.toggle('mood-up', upCnt > downCnt);
-      bar.classList.toggle('mood-down', downCnt > upCnt);
+        if (state.drawerSym === sym) {
+          const dp = $('#d-price');
+          const dc = $('#d-chg');
+          animatePriceWheel(dp, oldTxt, newTxt, dir);
+          dc.textContent = fmtChg(next.chg);
+          dc.className = `text-sm font-semibold tabular-nums ${(next.chg ?? 0) >= 0 ? 'up' : 'down'}`;
+          $('#d-asof').textContent = `盤中即時 ${new Date().toLocaleTimeString('zh-Hant', { hour12: false })}`;
+        }
+      }, delayMs);
     });
   }
 
@@ -1500,7 +1580,6 @@
     const lbl = $('#live-label');
     if (dot) dot.classList.toggle('paused', !state.autoLive);
     if (lbl) lbl.textContent = state.autoLive ? '即時自動更新' : '自動更新已暫停';
-    $$('[data-market-breath]').forEach((bar) => bar.classList.toggle('paused', !state.autoLive));
   }
 
   async function refreshLivePage(silent = true) {
@@ -1512,7 +1591,7 @@
       const q = await fetchTencentQuotes(syms);
       const n = Object.keys(q).length;
       if (n) {
-        applyLiveQuotePatch(q);
+        applyLiveQuotePatch(q, syms);
         if (!silent) toast(`已刷新 ${n} 檔盤中即時價`, 'ok');
       } else if (!silent) {
         toast('盤中介面暫時無回應，保留收盤價', 'warn');

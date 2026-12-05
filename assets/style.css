@@ -127,86 +127,102 @@ html, body { font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, san
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: rgb(148 163 184 / .4); border-radius: 9999px; }
 
-/* 全局行情慢速呼吸（參考 pbakaus/impeccable animate 動效規範） */
-.live-dot { width: .5rem; height: .5rem; border-radius: 9999px; background: #10b981; display: inline-block; flex-shrink: 0; animation: live-breathe 3.6s cubic-bezier(.4,0,.2,1) infinite; }
-.live-dot.paused { background: #94a3b8; animation: none; box-shadow: none; }
-@keyframes live-breathe {
-  0%, 100% { opacity: .5; box-shadow: 0 0 0 0 rgb(16 185 129 / .4); transform: scale(.92); }
-  50% { opacity: 1; box-shadow: 0 0 0 7px rgb(16 185 129 / 0); transform: scale(1.06); }
+/* 自動即時報價狀態點（低調穩重，不搶眼） */
+.live-dot { width: .45rem; height: .45rem; border-radius: 9999px; background: #10b981; display: inline-block; flex-shrink: 0; }
+.live-dot.paused { background: #94a3b8; }
+
+/* 瀑布跳價：左實右淡單側水平漸變（右半邊完全透明不變色）＋ 快蹦出慢淡出 */
+.px-box { display: inline-block; border-radius: .45rem; }
+.row-tick-up { animation: row-tick-up 2.8s cubic-bezier(.16, 1, .3, 1); }
+.row-tick-down { animation: row-tick-down 2.8s cubic-bezier(.16, 1, .3, 1); }
+
+@keyframes row-tick-up {
+  0% { background-image: linear-gradient(90deg, rgb(16 185 129 / 0) 0%, transparent 50%); box-shadow: inset 3px 0 0 transparent; }
+  4.5% { background-image: linear-gradient(90deg, rgb(16 185 129 / .22) 0%, rgb(16 185 129 / .09) 24%, transparent 50%); box-shadow: inset 3px 0 0 #10b981; }
+  28% { background-image: linear-gradient(90deg, rgb(16 185 129 / .11) 0%, rgb(16 185 129 / .04) 22%, transparent 48%); box-shadow: inset 3px 0 0 rgb(16 185 129 / .55); }
+  100% { background-image: linear-gradient(90deg, transparent 0%, transparent 50%); box-shadow: inset 3px 0 0 transparent; }
+}
+@keyframes row-tick-down {
+  0% { background-image: linear-gradient(90deg, rgb(244 63 94 / 0) 0%, transparent 50%); box-shadow: inset 3px 0 0 transparent; }
+  4.5% { background-image: linear-gradient(90deg, rgb(244 63 94 / .22) 0%, rgb(244 63 94 / .09) 24%, transparent 50%); box-shadow: inset 3px 0 0 #f43f5e; }
+  28% { background-image: linear-gradient(90deg, rgb(244 63 94 / .11) 0%, rgb(244 63 94 / .04) 22%, transparent 48%); box-shadow: inset 3px 0 0 rgb(244 63 94 / .55); }
+  100% { background-image: linear-gradient(90deg, transparent 0%, transparent 50%); box-shadow: inset 3px 0 0 transparent; }
+}
+.dark .row-tick-up { animation-name: row-tick-up-dark; }
+.dark .row-tick-down { animation-name: row-tick-down-dark; }
+@keyframes row-tick-up-dark {
+  0% { background-image: linear-gradient(90deg, rgb(16 185 129 / 0) 0%, transparent 50%); box-shadow: inset 3px 0 0 transparent; }
+  4.5% { background-image: linear-gradient(90deg, rgb(16 185 129 / .28) 0%, rgb(16 185 129 / .12) 24%, transparent 50%); box-shadow: inset 3px 0 0 #34d399; }
+  28% { background-image: linear-gradient(90deg, rgb(16 185 129 / .14) 0%, rgb(16 185 129 / .05) 22%, transparent 48%); box-shadow: inset 3px 0 0 rgb(52 211 153 / .55); }
+  100% { background-image: linear-gradient(90deg, transparent 0%, transparent 50%); box-shadow: inset 3px 0 0 transparent; }
+}
+@keyframes row-tick-down-dark {
+  0% { background-image: linear-gradient(90deg, rgb(244 63 94 / 0) 0%, transparent 50%); box-shadow: inset 3px 0 0 transparent; }
+  4.5% { background-image: linear-gradient(90deg, rgb(244 63 94 / .28) 0%, rgb(244 63 94 / .12) 24%, transparent 50%); box-shadow: inset 3px 0 0 #fb7185; }
+  28% { background-image: linear-gradient(90deg, rgb(244 63 94 / .14) 0%, rgb(244 63 94 / .05) 22%, transparent 48%); box-shadow: inset 3px 0 0 rgb(251 113 133 / .55); }
+  100% { background-image: linear-gradient(90deg, transparent 0%, transparent 50%); box-shadow: inset 3px 0 0 transparent; }
 }
 
-/* 頂部全市場呼吸光帶（隨盤面多空動態調色，8s 慢速流動） */
-.market-breath {
-  height: 3px;
-  width: 100%;
-  background-size: 220% 100%;
-  background-image: linear-gradient(90deg, rgb(26 115 232 / .18), rgb(16 185 129 / .75), rgb(56 189 248 / .65), rgb(26 115 232 / .18));
-  animation: market-horizon 8s ease-in-out infinite;
-  transition: opacity .8s ease, background-image 1.2s ease;
+/* 機場登機牌輪盤式數字滾動（逐位滾過中間數字 1→2→3...→9） */
+.flap-wrap { display: inline-flex; align-items: baseline; font-variant-numeric: tabular-nums; }
+.flap-static { display: inline-block; line-height: 1.25em; }
+.flap-wheel {
+  position: relative;
+  display: inline-block;
+  height: 1.25em;
+  line-height: 1.25em;
+  overflow: hidden;
+  vertical-align: -0.22em;
+  border-radius: .22rem;
+  padding: 0 .06em;
+  margin: 0 .01em;
+  background: rgb(15 23 42 / .06);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .5), inset 0 -1px 0 rgb(15 23 42 / .08);
 }
-.market-breath.mood-up {
-  background-image: linear-gradient(90deg, rgb(16 185 129 / .12), rgb(16 185 129 / .85), rgb(52 211 153 / .75), rgb(14 165 233 / .35), rgb(16 185 129 / .12));
+.dark .flap-wheel {
+  background: rgb(255 255 255 / .08);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), inset 0 -1px 0 rgb(0 0 0 / .4);
 }
-.market-breath.mood-down {
-  background-image: linear-gradient(90deg, rgb(244 63 94 / .12), rgb(244 63 94 / .82), rgb(251 113 133 / .72), rgb(245 158 11 / .35), rgb(244 63 94 / .12));
+/* 登機牌中線折痕 */
+.flap-wheel::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; top: 50%;
+  height: 1px;
+  background: rgb(15 23 42 / .14);
+  pointer-events: none;
 }
-.market-breath.paused {
-  opacity: .18;
-  animation-play-state: paused;
+.dark .flap-wheel::after { background: rgb(0 0 0 / .45); }
+.flap-wheel.tick-up { color: #059669; }
+.flap-wheel.tick-down { color: #e11d48; }
+.dark .flap-wheel.tick-up { color: #34d399; }
+.dark .flap-wheel.tick-down { color: #fb7185; }
+.flap-strip {
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
 }
-@keyframes market-horizon {
-  0% { background-position: 0% 50%; opacity: .55; }
-  50% { background-position: 100% 50%; opacity: 1; }
-  100% { background-position: 0% 50%; opacity: .55; }
+.flap-strip > span {
+  display: block;
+  height: 1.25em;
+  line-height: 1.25em;
+  text-align: center;
 }
 
-/* 整列行情慢速呼吸（5.5s 長尾淡出＋左側微光邊條，不再急促閃爍） */
-.px-box { display: inline-block; border-radius: .5rem; padding: .15rem .4rem; margin: -.15rem -.4rem; transition: color .6s ease; }
-.row-breathe-up { animation: row-breathe-up 5.5s cubic-bezier(.16, 1, .3, 1); }
-.row-breathe-down { animation: row-breathe-down 5.5s cubic-bezier(.16, 1, .3, 1); }
-.row-breathe-tide { animation: row-breathe-tide 4.8s cubic-bezier(.16, 1, .3, 1); }
-
-@keyframes row-breathe-up {
-  0% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; }
-  12% { background-color: rgb(16 185 129 / .14); box-shadow: inset 3px 0 0 rgb(16 185 129 / .85); }
-  45% { background-color: rgb(16 185 129 / .075); box-shadow: inset 3px 0 0 rgb(16 185 129 / .45); }
-  100% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; }
-}
-@keyframes row-breathe-down {
-  0% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; }
-  12% { background-color: rgb(244 63 94 / .14); box-shadow: inset 3px 0 0 rgb(244 63 94 / .85); }
-  45% { background-color: rgb(244 63 94 / .075); box-shadow: inset 3px 0 0 rgb(244 63 94 / .45); }
-  100% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; }
-}
-@keyframes row-breathe-tide {
-  0% { background-color: transparent; box-shadow: inset 2px 0 0 transparent; }
-  18% { background-color: rgb(26 115 232 / .055); box-shadow: inset 2px 0 0 rgb(26 115 232 / .4); }
-  55% { background-color: rgb(16 185 129 / .03); box-shadow: inset 2px 0 0 rgb(16 185 129 / .2); }
-  100% { background-color: transparent; box-shadow: inset 2px 0 0 transparent; }
-}
-.dark .row-breathe-up { animation-name: row-breathe-up-dark; }
-.dark .row-breathe-down { animation-name: row-breathe-down-dark; }
-.dark .row-breathe-tide { animation-name: row-breathe-tide-dark; }
-@keyframes row-breathe-up-dark {
-  0% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; }
-  12% { background-color: rgb(16 185 129 / .18); box-shadow: inset 3px 0 0 rgb(52 211 153 / .9); }
-  45% { background-color: rgb(16 185 129 / .09); box-shadow: inset 3px 0 0 rgb(52 211 153 / .45); }
-  100% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; }
-}
-@keyframes row-breathe-down-dark {
-  0% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; }
-  12% { background-color: rgb(244 63 94 / .18); box-shadow: inset 3px 0 0 rgb(251 113 133 / .9); }
-  45% { background-color: rgb(244 63 94 / .09); box-shadow: inset 3px 0 0 rgb(251 113 133 / .45); }
-  100% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; }
-}
-@keyframes row-breathe-tide-dark {
-  0% { background-color: transparent; box-shadow: inset 2px 0 0 transparent; }
-  18% { background-color: rgb(59 130 246 / .08); box-shadow: inset 2px 0 0 rgb(96 165 250 / .45); }
-  55% { background-color: rgb(16 185 129 / .04); box-shadow: inset 2px 0 0 rgb(52 211 153 / .2); }
-  100% { background-color: transparent; box-shadow: inset 2px 0 0 transparent; }
+/* Gemini 4 Neon 模型發光圖標 */
+.gemini-neon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: .45rem;
+  background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 50%, #a855f7 100%);
+  box-shadow: 0 0 10px rgb(59 130 246 / .55), 0 0 18px rgb(168 85 247 / .35);
+  flex-shrink: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .live-dot, .market-breath { animation: none !important; }
-  .row-breathe-up, .row-breathe-down, .row-breathe-tide { animation-duration: 1.5s !important; }
+  .row-tick-up, .row-tick-down { animation-duration: .8s !important; }
+  .flap-strip { transition-duration: 0ms !important; }
 }
