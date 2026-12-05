@@ -119,6 +119,7 @@
     vaFilters: { q: '', asset: 'all', sort: 'dv', sortDir: 'desc', page: 1, pageSize: 50 },
     holdings: new Set(),
     notes: {},
+    manualAdmits: {},
     liveQuotes: {},
     autoLive: true,
     liveTimer: null,
@@ -156,6 +157,8 @@
       if (Array.isArray(h)) state.holdings = new Set(h);
       const n = JSON.parse(localStorage.getItem('nora_notes') || '{}');
       if (n && typeof n === 'object') state.notes = n;
+      const ma = JSON.parse(localStorage.getItem('nora_manual_admits') || '{}');
+      if (ma && typeof ma === 'object') state.manualAdmits = ma;
       const savedSchemes = JSON.parse(localStorage.getItem('nora_custom_schemes') || '[]');
       if (Array.isArray(savedSchemes)) {
         state.customSchemes = savedSchemes
@@ -189,7 +192,17 @@
       localStorage.setItem('nora_preset', state.preset);
       localStorage.setItem('nora_params', JSON.stringify(state.params));
       localStorage.setItem('nora_custom_schemes', JSON.stringify(state.customSchemes));
+      localStorage.setItem('nora_manual_admits', JSON.stringify(state.manualAdmits));
     } catch {}
+  }
+
+  function overrideTagHtml(e) {
+    if (!e?.manualOverride) return '';
+    const isRej = e.manualOverride.autoDecision === 'reject';
+    const lbl = isRej ? '人工豁免納入' : '人工覆核納入';
+    const origTxt = isRej ? '已剔除' : '待覆核';
+    const tip = `原系統判定：${origTxt}${e.manualOverride.autoSummary ? `（${e.manualOverride.autoSummary}）` : ''}，已由人工覆核放行納入`;
+    return `<span class="tag tag-override" title="${esc(tip)}">✓ ${lbl}</span>`;
   }
 
   // =========================================================================
@@ -539,6 +552,19 @@
     else if (decision === 'reject') summary = (hardFails[0] || softFails[0] || warns[0])?.label || '未達標';
     else if (decision === 'review') summary = warns[0]?.label || '待覆核';
 
+    // 人工覆核放行／豁免納入覆寫（保留原始判定與原因供標記顯示）
+    const autoDecision = decision;
+    const autoSummary = summary;
+    let manualOverride = null;
+    const ma = state.manualAdmits[it.s];
+    if (ma && autoDecision !== 'admit' && autoDecision !== 'exit') {
+      manualOverride = { ...ma, autoDecision, autoSummary };
+      decision = 'admit';
+      summary = autoDecision === 'reject'
+        ? `原已剔除（${autoSummary || '見詳情'}），已人工豁免納入`
+        : `原待覆核（${autoSummary || '見詳情'}），已人工覆核納入`;
+    }
+
     // 給「只差一條」統計用的全部失敗條目
     const allFails = [...hardFails, ...softFails];
 
@@ -546,7 +572,7 @@
 
     return {
       it, rules, hardFails, softFails, allFails, warns, tags,
-      decision, rescued, isHot, isVa, isCn, held, summary, exitReasons,
+      decision, autoDecision, autoSummary, manualOverride, rescued, isHot, isVa, isCn, held, summary, exitReasons,
       sizeUsd: isEtf ? (it.aum ?? null) : (it.mc ?? null),
       trend30: calcTrend30(it.cl),
       deduped: false,
@@ -804,6 +830,7 @@
       const px = q ? q.px : it.px;
       const chg = q ? q.chg : it.chg;
       const inlineTags = [
+        overrideTagHtml(e),
         it.t === 'etf' ? '<span class="tag tag-etf">ETF</span>' : (it.st === 'adr' ? '<span class="tag tag-adr">ADR</span>' : ''),
         e.isCn ? '<span class="tag tag-cn">中概股</span>' : '',
         e.isHot ? `<span class="tag tag-hot">${HOT_ICO}熱門</span>` : '',
@@ -855,6 +882,7 @@
               ${it.cn ? `<span class="text-xs font-medium text-slate-700 dark:text-slate-200">${esc(it.cn)}</span>` : ''}
               ${it.t === 'etf' ? '<span class="tag tag-etf">ETF</span>' : ''}
               ${e.isCn ? '<span class="tag tag-cn">中概股</span>' : ''}
+              ${overrideTagHtml(e)}
               ${e.isVa ? `<span class="tag tag-va">${VA_ICO}虛擬資產</span>` : ''}
               ${e.isHot ? `<span class="tag tag-hot">${HOT_ICO}</span>` : ''}
               ${badgeHtml(e.decision)}
@@ -932,6 +960,7 @@
       const px = qLive ? qLive.px : it.px;
       const chg = qLive ? qLive.chg : it.chg;
       const inlineTags = [
+        overrideTagHtml(e),
         it.hotList ? `<span class="tag tag-hot">${HOT_ICO}熱門清單</span>` : '<span class="tag tag-hot">高成交</span>',
         it.t === 'etf' ? '<span class="tag tag-etf">ETF</span>' : (it.st === 'adr' ? '<span class="tag tag-adr">ADR</span>' : '<span class="tag tag-muted">個股</span>'),
         e.isCn ? '<span class="tag tag-cn">中概股</span>' : '',
@@ -1249,6 +1278,7 @@
     $('#d-symbol').textContent = sym;
     const dTags = [
       badgeHtml(e.decision),
+      overrideTagHtml(e),
       it.t === 'etf' ? '<span class="tag tag-etf">ETF</span>' : (it.st === 'adr' ? '<span class="tag tag-adr">ADR</span>' : '<span class="tag tag-muted">個股</span>'),
       e.isHot ? `<span class="tag tag-hot">${HOT_ICO}${it.hotList ? '熱門清單' : '熱門'}</span>` : '',
       e.isCn ? '<span class="tag tag-cn">中概股</span>' : '',
@@ -1270,15 +1300,31 @@
       : `收盤 ${it.asof || state.meta?.asOf || ''}`;
     $('#d-star').innerHTML = `<svg viewBox="0 0 24 24" class="w-5 h-5 ${e.held ? 'text-amber-500' : ''}" fill="${e.held ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1z"/></svg>`;
 
-    // 結論條
-    const verdictMap = {
-      admit: ['bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200', '全部門檻通過，可直接納入核心交易池。'],
-      review: ['bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200', e.rescued ? `觸發熱門豁免：${e.summary}。無硬性風險，建議人工確認後決定是否放行。` : `待覆核原因：${e.warns.map((w) => w.label).join('、') || '請檢視下方規則'}。`],
-      reject: ['bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200', `未通過原因：${e.allFails.map((x) => `${x.label}（${x.detail}）`).join('；')}`],
-      exit: ['bg-red-600 text-white', `你已標記持有此標的，目前已觸發准出（${e.exitReasons.join('、')}）—— 建議只賣不買（no buy、可賣出）。`],
-    };
-    const [vCls, vTxt] = verdictMap[e.decision] || verdictMap.reject;
-    $('#d-verdict').innerHTML = `<div class="rounded-2xl px-4 py-3 text-sm leading-relaxed ${vCls}">${esc(vTxt)}</div>`;
+    // 結論條 + 人工覆核放行／撤銷操作
+    if (e.manualOverride) {
+      const isRej = e.manualOverride.autoDecision === 'reject';
+      const origLbl = isRej ? '已剔除' : '待覆核';
+      const origDet = e.manualOverride.autoSummary ? `（${e.manualOverride.autoSummary}）` : '';
+      $('#d-verdict').innerHTML = `
+        <div class="rounded-2xl px-4 py-3 text-sm leading-relaxed bg-indigo-50 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-200 border border-indigo-200/70 dark:border-indigo-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div><strong>✓ 已由人工${isRej ? '豁免' : '覆核'}納入核心交易池</strong><div class="text-xs opacity-85 mt-0.5">原系統判定：${esc(origLbl)}${esc(origDet)}${e.manualOverride.at ? ` · 放行日期 ${esc(e.manualOverride.at)}` : ''}</div></div>
+          <button type="button" data-manual-revoke="${esc(sym)}" class="btn-ghost text-xs shrink-0">撤銷人工放行</button>
+        </div>`;
+    } else {
+      const verdictMap = {
+        admit: ['bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200', '全部門檻通過，可直接納入核心交易池。'],
+        review: ['bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200', e.rescued ? `觸發熱門豁免：${e.summary}。無硬性風險，建議人工確認後決定是否放行。` : `待覆核原因：${e.warns.map((w) => w.label).join('、') || '請檢視下方規則'}。`],
+        reject: ['bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200', `未通過原因：${e.allFails.map((x) => `${x.label}（${x.detail}）`).join('；')}`],
+        exit: ['bg-red-600 text-white', `你已收藏此標的，目前已觸發准出（${e.exitReasons.join('、')}）—— 建議只賣不買（no buy、可賣出）。`],
+      };
+      const [vCls, vTxt] = verdictMap[e.decision] || verdictMap.reject;
+      const actionBtn = e.decision === 'review'
+        ? `<button type="button" data-manual-admit="${esc(sym)}" class="btn-primary text-xs shrink-0">✓ 覆核通過並納入</button>`
+        : (e.decision === 'reject'
+          ? `<button type="button" data-manual-admit="${esc(sym)}" class="btn-ghost text-xs shrink-0">人工豁免納入</button>`
+          : '');
+      $('#d-verdict').innerHTML = `<div class="rounded-2xl px-4 py-3 text-sm leading-relaxed ${vCls} flex flex-col sm:flex-row sm:items-center justify-between gap-3"><span>${esc(vTxt)}</span>${actionBtn}</div>`;
+    }
 
     // AI 覆核輔助方案（針對待覆核標的與重大合規事件提供白話解釋＋初步建議＋人工審核 SOP）
     const aiGuide = buildAiReviewGuide(e);
@@ -2232,6 +2278,7 @@
       '中概股': e.isCn ? '是' : '',
       '虛擬資產': e.isVa ? '是' : '',
       '判定': { admit: '符合准入', review: '待覆核', reject: '已剔除', exit: 'no buy、可賣出' }[e.decision],
+      '人工覆核狀態': e.manualOverride ? (e.manualOverride.autoDecision === 'reject' ? '人工豁免納入' : '人工覆核納入') : '',
       '原因說明': e.summary || '',
       '我的收藏': e.held ? '是' : '',
       '我的備註': state.notes[e.it.s] || '',
@@ -2450,8 +2497,22 @@
     $('#pg-prev').addEventListener('click', () => { if (state.filters.page > 1) { state.filters.page--; renderList(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
     $('#pg-next').addEventListener('click', () => { state.filters.page++; renderList(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
 
-    // 點擊表格列 / 星號 / 排除頁代表標的 / 動態參數超連結
+    // 點擊表格列 / 星號 / 排除頁代表標的 / 動態參數超連結 / 人工覆核放行
     document.addEventListener('click', (ev) => {
+      const ma = ev.target.closest('[data-manual-admit]');
+      if (ma) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        setManualAdmit(ma.dataset.manualAdmit, true);
+        return;
+      }
+      const mr = ev.target.closest('[data-manual-revoke]');
+      if (mr) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        setManualAdmit(mr.dataset.manualRevoke, false);
+        return;
+      }
       const jump = ev.target.closest('[data-jump-param]');
       if (jump) {
         ev.preventDefault();
@@ -2539,6 +2600,20 @@
   function toggleHolding(sym) {
     if (state.holdings.has(sym)) { state.holdings.delete(sym); toast(`已取消收藏：${sym}`); }
     else { state.holdings.add(sym); toast(`已加入我的收藏：${sym}`, 'ok'); }
+    state.evalCache.clear();
+    saveLocal();
+    recompute();
+  }
+
+  function setManualAdmit(sym, enable) {
+    if (enable) {
+      const today = new Date().toISOString().slice(0, 10);
+      state.manualAdmits[sym] = { at: today };
+      toast(`已人工覆核放行納入：${sym}`, 'ok');
+    } else {
+      delete state.manualAdmits[sym];
+      toast(`已撤銷人工放行，恢復系統原判定：${sym}`);
+    }
     state.evalCache.clear();
     saveLocal();
     recompute();
