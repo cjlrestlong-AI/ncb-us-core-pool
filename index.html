@@ -25,25 +25,25 @@
   </script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="assets/style.css?v=20261205k" />
+  <link rel="stylesheet" href="assets/style.css?v=20261205o" />
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col antialiased">
+<body class="bg-white text-[#121317] dark:bg-[#090b10] dark:text-slate-100 min-h-screen flex flex-col antialiased">
 
   <div id="toast-box" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[70] flex flex-col items-center gap-2 pointer-events-none"></div>
 
   <!-- ============ Header ============ -->
-  <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-[#090b10]/90 backdrop-blur border-b border-slate-200/70 dark:border-white/10">
     <div class="max-w-[1400px] mx-auto px-4 sm:px-6 h-16 flex items-center gap-3">
       <div class="flex items-center gap-3 min-w-0">
         <img src="assets/img/logo-mark-black-192.png" alt="Nora-AI" class="w-8 h-8 shrink-0 object-contain dark:hidden" />
         <img src="assets/img/logo-mark-192.png" alt="Nora-AI" class="w-8 h-8 shrink-0 object-contain hidden dark:block" />
         <div class="min-w-0">
-          <h1 class="text-[15px] sm:text-base font-bold tracking-tight truncate">Nora-AI 美股核心交易池</h1>
-          <p id="data-stamp" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">載入數據中…</p>
+          <h1 class="text-[15px] sm:text-base font-medium tracking-tight truncate">Nora-AI 美股核心交易池</h1>
+          <p id="data-stamp" class="text-[11px] text-[#5f6368] dark:text-slate-400 truncate">載入數據中…</p>
         </div>
       </div>
 
-      <nav class="hidden md:flex items-center gap-1 mx-auto bg-slate-100 dark:bg-slate-800 p-1 rounded-full" aria-label="主選單">
+      <nav class="hidden md:flex items-center gap-1 mx-auto bg-[#f4f5f7] dark:bg-[#1a1d26] p-1 rounded-full" aria-label="主選單">
         <button data-nav="list" class="nav-btn">交易清單</button>
         <button data-nav="va" class="nav-btn inline-flex items-center gap-1.5"><span class="va-ico">₿</span>虛擬資產</button>
         <button data-nav="excl" class="nav-btn">排除分析</button>
@@ -71,37 +71,72 @@
     </nav>
   </header>
 
-  <main class="flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-6 py-5 sm:py-6">
+  <!-- Slim Announcement / Market Status Bar (Antigravity style) -->
+  <div id="top-announce" class="border-b border-slate-200/70 dark:border-white/10 bg-[#f8f9fa] dark:bg-[#0e1017]">
+    <div class="max-w-[1400px] mx-auto px-4 sm:px-6 py-2 flex items-center justify-center gap-2.5 text-xs text-[#3c4043] dark:text-slate-300 relative">
+      <span id="announce-pill" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#121317] dark:bg-white text-white dark:text-[#121317] text-[10px] font-semibold tracking-wide shrink-0">
+        <svg viewBox="0 0 24 24" class="w-2.5 h-2.5" fill="currentColor"><path d="M12 2c.6 5.2 4.8 9.4 10 10-5.2.6-9.4 4.8-10 10-.6-5.2-4.8-9.4-10-10 5.2-.6 9.4-4.8 10-10z"/></svg>
+        LIVE
+      </span>
+      <span id="announce-text" class="truncate">正在載入最新美股全市場收盤數據與 30 日真實日線…</span>
+      <button id="announce-link" class="font-medium text-[#121317] dark:text-white hover:underline shrink-0">查看數據來源 →</button>
+      <button id="announce-close" class="absolute right-3 sm:right-5 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white" aria-label="關閉提示">✕</button>
+    </div>
+  </div>
+
+  <main class="flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-7">
 
     <!-- Loading -->
     <section id="view-loading" class="py-24 text-center">
-      <div class="inline-block w-10 h-10 rounded-full border-4 border-brand/20 border-t-brand animate-spin"></div>
-      <p class="mt-4 text-sm text-slate-500">正在載入最新全市場數據…</p>
+      <div class="inline-block w-9 h-9 rounded-full border-[3px] border-slate-200 dark:border-slate-800 border-t-[#121317] dark:border-t-white animate-spin"></div>
+      <p class="mt-4 text-sm text-[#5f6368] dark:text-slate-400">正在載入最新全市場數據…</p>
     </section>
 
     <!-- ============ VIEW: 交易清單 ============ -->
-    <section id="view-list" class="hidden space-y-5">
+    <section id="view-list" class="hidden space-y-6">
 
-      <!-- KPI cards (clickable filters) -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <!-- Lightweight Antigravity-style Particle Hero -->
+      <div id="hero-band" class="hero-band px-6 sm:px-10 py-8 sm:py-10">
+        <canvas id="hero-particles" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+        <div class="relative z-10 max-w-2xl space-y-4">
+          <div class="inline-flex items-center gap-2 text-xs font-medium text-[#5f6368] dark:text-slate-400">
+            <img src="assets/img/logo-mark-black-32.png" alt="" class="w-4 h-4 object-contain dark:hidden" />
+            <img src="assets/img/logo-mark-32.png" alt="" class="w-4 h-4 object-contain hidden dark:block" />
+            <span>Nora-AI Core Pool Screener</span>
+          </div>
+          <h2 class="text-2xl sm:text-4xl font-normal tracking-[-0.03em] leading-[1.16] text-[#121317] dark:text-white">
+            精準篩選美股核心交易池，<br class="hidden sm:inline" />避開公司行動與流動性盲區。
+          </h2>
+          <p id="hero-sub" class="text-sm text-[#5f6368] dark:text-slate-400 max-w-xl leading-relaxed">
+            每日自動彙整 NYSE / NASDAQ 全市場股票與 ETF，結合三層風控篩選、30 日真實日線與即時水錶報價。
+          </p>
+          <div class="flex items-center gap-2.5 flex-wrap pt-1">
+            <button id="hero-btn-params" class="btn-primary">調整篩選門檻</button>
+            <button id="hero-btn-va" class="btn-ghost">瀏覽虛擬資產專區 ↗</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI Strip (1px hairline grid) -->
+      <div class="kpi-strip grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-slate-200/70 dark:divide-white/10">
         <button data-kpi="admit" class="kpi-card group">
           <div class="kpi-label text-emerald-700 dark:text-emerald-400"><span class="dot bg-emerald-500"></span>符合准入</div>
-          <div id="kpi-admit" class="kpi-value text-emerald-600 dark:text-emerald-400">–</div>
+          <div id="kpi-admit" class="kpi-value text-[#121317] dark:text-white">–</div>
           <div id="kpi-admit-sub" class="kpi-sub">股票 – ／ ETF –</div>
         </button>
         <button data-kpi="review" class="kpi-card group">
           <div class="kpi-label text-amber-700 dark:text-amber-400"><span class="dot bg-amber-500"></span>待覆核</div>
-          <div id="kpi-review" class="kpi-value text-amber-600 dark:text-amber-400">–</div>
+          <div id="kpi-review" class="kpi-value text-[#121317] dark:text-white">–</div>
           <div id="kpi-review-sub" class="kpi-sub">含熱門豁免 –</div>
         </button>
         <button data-kpi="hot" class="kpi-card group">
           <div class="kpi-label text-orange-700 dark:text-orange-400"><span class="dot bg-orange-500"></span>熱門股入池</div>
-          <div id="kpi-hot" class="kpi-value text-orange-600 dark:text-orange-400">–</div>
+          <div id="kpi-hot" class="kpi-value text-[#121317] dark:text-white">–</div>
           <div id="kpi-hot-sub" class="kpi-sub">年輕人熱門標的保留數</div>
         </button>
         <button data-kpi="reject" class="kpi-card group">
-          <div class="kpi-label text-slate-600 dark:text-slate-300"><span class="dot bg-rose-500"></span>已剔除</div>
-          <div id="kpi-reject" class="kpi-value text-slate-700 dark:text-slate-200">–</div>
+          <div class="kpi-label text-[#5f6368] dark:text-slate-300"><span class="dot bg-rose-500"></span>已剔除</div>
+          <div id="kpi-reject" class="kpi-value text-[#5f6368] dark:text-slate-300">–</div>
           <div id="kpi-reject-sub" class="kpi-sub">全市場 – 檔中</div>
         </button>
       </div>
@@ -399,32 +434,32 @@
   </footer>
 
   <!-- ============ Params Sheet ============ -->
-  <div id="sheet-backdrop" class="fixed inset-0 bg-slate-950/40 z-40 hidden"></div>
-  <aside id="sheet" class="fixed inset-y-0 right-0 w-full max-w-md bg-white dark:bg-slate-900 z-50 shadow-2xl translate-x-full transition-transform duration-200 flex flex-col" aria-label="調整門檻">
-    <div class="flex items-center justify-between px-5 h-16 border-b border-slate-200 dark:border-slate-800 shrink-0">
-      <h2 class="font-bold">調整篩選門檻</h2>
+  <div id="sheet-backdrop" class="fixed inset-0 bg-black/35 backdrop-blur-[2px] z-40 hidden"></div>
+  <aside id="sheet" class="fixed inset-y-0 right-0 w-full max-w-md bg-white dark:bg-[#0e1017] z-50 shadow-2xl translate-x-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] flex flex-col" aria-label="調整門檻">
+    <div class="flex items-center justify-between px-5 h-16 border-b border-slate-200/70 dark:border-white/10 shrink-0">
+      <h2 class="font-medium">調整篩選門檻</h2>
       <div class="flex items-center gap-2">
-        <button id="btn-reset-params" class="text-xs text-brand font-medium hover:underline">恢復方案預設</button>
+        <button id="btn-reset-params" class="text-xs text-[#121317] dark:text-white font-medium hover:underline">恢復方案預設</button>
         <button class="btn-icon" data-close-sheet aria-label="關閉"><svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
     </div>
     <div id="param-form" class="flex-1 overflow-y-auto p-5 space-y-6 text-sm"></div>
-    <div class="p-4 border-t border-slate-200 dark:border-slate-800 shrink-0">
+    <div class="p-4 border-t border-slate-200/70 dark:border-white/10 shrink-0">
       <button data-close-sheet class="btn-primary w-full justify-center py-2.5">完成（已即時套用）</button>
     </div>
   </aside>
 
   <!-- ============ Detail Drawer ============ -->
-  <div id="drawer-backdrop" class="fixed inset-0 bg-slate-950/40 z-40 hidden"></div>
-  <aside id="drawer" class="fixed inset-y-0 right-0 w-full max-w-xl bg-white dark:bg-slate-900 z-50 shadow-2xl translate-x-full transition-transform duration-200 flex flex-col" aria-label="標的詳情">
-    <div class="px-5 pt-4 pb-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
+  <div id="drawer-backdrop" class="fixed inset-0 bg-black/35 backdrop-blur-[2px] z-40 hidden"></div>
+  <aside id="drawer" class="fixed inset-y-0 right-0 w-full max-w-xl bg-white dark:bg-[#0e1017] z-50 shadow-2xl translate-x-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] flex flex-col" aria-label="標的詳情">
+    <div class="px-5 pt-4 pb-3 border-b border-slate-200/70 dark:border-white/10 shrink-0">
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
-            <h2 id="d-symbol" class="text-2xl font-bold tracking-tight"></h2>
+            <h2 id="d-symbol" class="text-2xl font-semibold tracking-tight"></h2>
             <span id="d-badge"></span>
           </div>
-          <p id="d-name" class="text-sm text-slate-500 dark:text-slate-400 truncate"></p>
+          <p id="d-name" class="text-sm text-[#5f6368] dark:text-slate-400 truncate"></p>
         </div>
         <div class="flex items-center gap-1 shrink-0">
           <button id="d-star" class="btn-icon" title="標記為我的持倉"></button>
@@ -432,8 +467,8 @@
         </div>
       </div>
       <div class="flex items-baseline gap-3 mt-2">
-        <span id="d-price" class="text-3xl font-semibold tabular-nums"></span>
-        <span id="d-chg" class="text-sm font-semibold tabular-nums"></span>
+        <span id="d-price" class="text-3xl font-medium tabular-nums"></span>
+        <span id="d-chg" class="text-sm font-medium tabular-nums"></span>
         <span id="d-asof" class="text-xs text-slate-400"></span>
       </div>
     </div>
@@ -441,22 +476,22 @@
       <div id="d-verdict"></div>
       <div id="d-ai-guide"></div>
       <div id="d-metrics" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
-      <div class="rounded-2xl border border-slate-200 dark:border-slate-800 p-3">
-        <div class="flex items-center justify-between gap-2 flex-wrap mb-1.5">
-          <span class="text-xs font-semibold">近 30 個交易日 K 線與每日成交額</span>
-          <span id="d-readout" class="text-[11px] font-mono text-slate-500 tabular-nums"></span>
+      <div class="obsidian-card p-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap mb-2">
+          <span class="text-xs font-medium text-slate-200">近 30 個交易日 K 線與每日成交額</span>
+          <span id="d-readout" class="text-[11px] font-mono text-slate-400 tabular-nums"></span>
         </div>
         <div id="d-chart" class="h-64"></div>
-        <div id="d-daily-dv" class="hidden mt-3 pt-3 border-t border-slate-100 dark:border-slate-800"></div>
+        <div id="d-daily-dv" class="hidden mt-3 pt-3 border-t border-white/10"></div>
       </div>
       <div>
-        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">逐條規則檢查</h3>
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">逐條規則檢查</h3>
         <div id="d-rules" class="space-y-1.5"></div>
       </div>
       <div class="flex flex-wrap gap-2" id="d-links"></div>
-      <details class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 px-3.5 py-2.5 text-xs">
-        <summary class="cursor-pointer font-semibold text-slate-700 dark:text-slate-200 select-none">📘 合規名詞速查與人工審核指南（1.03 / 3.01 / 4.02 / Nasdaq 異常）</summary>
-        <div class="mt-2.5 space-y-2 text-slate-600 dark:text-slate-300 leading-relaxed">
+      <details class="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-[#f8f9fa] dark:bg-[#161922] px-3.5 py-2.5 text-xs">
+        <summary class="cursor-pointer font-medium text-[#121317] dark:text-slate-200 select-none">📘 合規名詞速查與人工審核指南（1.03 / 3.01 / 4.02 / Nasdaq 異常）</summary>
+        <div class="mt-2.5 space-y-2 text-[#5f6368] dark:text-slate-300 leading-relaxed">
           <div><strong class="text-rose-600 dark:text-rose-400">SEC 8-K 1.03 破產申請（硬性剔除）</strong>：公司已向法院聲請破產保護（如 Chapter 11）或進入託管接管，普通股股東清償順位排最後、極大機率歸零，屬紅線一律剔除。</div>
           <div><strong class="text-rose-600 dark:text-rose-400">SEC 8-K 3.01 退市預警（硬性剔除）</strong>：交易所（NYSE／NASDAQ）已開出紅牌通知，公司未達最低股價、市值或財報按時申報門檻，逾期未改善將強制下市轉 OTC 粉單，屬真退市風險一律剔除。</div>
           <div><strong class="text-rose-600 dark:text-rose-400">Nasdaq 財務異常（硬性剔除）</strong>：交易所官方名冊已將該股標記為缺口（Deficient）、破產（Bankrupt）或延遲申報（Delinquent），屬官方紅燈一律剔除。</div>
@@ -466,14 +501,14 @@
       </details>
       <div>
         <div class="flex items-center justify-between gap-2">
-          <label class="text-xs font-semibold text-slate-500" for="d-note">我的備註與覆核決策（只存在本機瀏覽器）</label>
-          <button type="button" id="d-fill-note" class="hidden text-[11px] font-medium text-brand hover:underline">填入 AI 覆核範本</button>
+          <label class="text-xs font-medium text-[#5f6368] dark:text-slate-400" for="d-note">我的備註與覆核決策（只存在本機瀏覽器）</label>
+          <button type="button" id="d-fill-note" class="hidden text-[11px] font-medium text-[#121317] dark:text-white hover:underline">填入覆核範本</button>
         </div>
         <textarea id="d-note" rows="3" class="input mt-1 text-sm" placeholder="例如：已核對 SEC 8-K 4.02 原文，屬非現金稅務重分類且已補交 10-K/A，決策放行納入…"></textarea>
       </div>
     </div>
   </aside>
 
-  <script src="assets/app.js?v=20261205n"></script>
+  <script src="assets/app.js?v=20261205o"></script>
 </body>
 </html>

@@ -1124,7 +1124,6 @@
       const ctx = canvas.getContext('2d');
       ctx.scale(dpr, dpr);
       const W = rect.width, H = rect.height;
-      const dark = document.documentElement.classList.contains('dark');
       const padL = 8, padR = 54, padT = 10, padB = 18;
       const chartH = (H - padT - padB) * 0.64;
       const volTop = padT + chartH + 14;
@@ -1136,9 +1135,9 @@
       const span = hiP - lo || 1;
       const yOf = (v) => padT + ((hiP - v) / span) * chartH;
 
-      // 價格格線
-      ctx.strokeStyle = dark ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.06)';
-      ctx.fillStyle = dark ? '#94a3b8' : '#64748b';
+      // 價格格線（永久曜石黑底色）
+      ctx.strokeStyle = 'rgba(148,163,184,0.14)';
+      ctx.fillStyle = '#94a3b8';
       ctx.font = '10px Inter, sans-serif';
       ctx.textAlign = 'left';
       for (let i = 0; i <= 3; i++) {
@@ -1149,9 +1148,9 @@
       }
 
       // 成交額區分隔線與刻度標籤
-      ctx.strokeStyle = dark ? 'rgba(148,163,184,0.14)' : 'rgba(15,23,42,0.08)';
+      ctx.strokeStyle = 'rgba(148,163,184,0.16)';
       ctx.beginPath(); ctx.moveTo(padL, volTop); ctx.lineTo(W - padR, volTop); ctx.stroke();
-      ctx.fillStyle = dark ? '#94a3b8' : '#64748b';
+      ctx.fillStyle = '#94a3b8';
       ctx.textAlign = 'left';
       ctx.fillText(fmtDv(maxDv), W - padR + 4, volTop + 6);
       ctx.fillText('成交額', padL, volTop - 3);
@@ -1165,7 +1164,7 @@
         const up = c >= o;
         const col = up ? '#10b981' : '#f43f5e';
         if (i === hi) {
-          ctx.fillStyle = dark ? 'rgba(148,163,184,0.14)' : 'rgba(26,115,232,0.08)';
+          ctx.fillStyle = 'rgba(148,163,184,0.16)';
           ctx.fillRect(cx - step / 2, padT, step, H - padT - padB);
         }
         // 影線
@@ -1179,12 +1178,12 @@
         // 每日成交額柱狀圖
         const vh = (dv / maxDv) * volH;
         ctx.fillStyle = i === hi
-          ? (up ? 'rgba(16,185,129,0.85)' : 'rgba(244,63,94,0.85)')
-          : (up ? 'rgba(16,185,129,0.42)' : 'rgba(244,63,94,0.42)');
+          ? (up ? 'rgba(16,185,129,0.88)' : 'rgba(244,63,94,0.88)')
+          : (up ? 'rgba(16,185,129,0.45)' : 'rgba(244,63,94,0.45)');
         ctx.fillRect(cx - bw / 2, volTop + volH - vh, bw, Math.max(1, vh));
         // X 軸日期
         if (i === 0 || i === Math.floor(bars.length / 2) || i === bars.length - 1) {
-          ctx.fillStyle = dark ? '#94a3b8' : '#64748b';
+          ctx.fillStyle = '#94a3b8';
           ctx.textAlign = i === 0 ? 'left' : (i === bars.length - 1 ? 'right' : 'center');
           ctx.fillText(d, cx, H - 3);
         }
@@ -1193,12 +1192,12 @@
       // 30 日均成交額虛線
       const avgY = volTop + volH - (avgDv / maxDv) * volH;
       ctx.save();
-      ctx.strokeStyle = dark ? 'rgba(251,191,36,0.65)' : 'rgba(217,119,6,0.65)';
+      ctx.strokeStyle = 'rgba(251,191,36,0.75)';
       ctx.setLineDash([3, 3]);
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(padL, avgY); ctx.lineTo(W - padR, avgY); ctx.stroke();
       ctx.restore();
-      ctx.fillStyle = dark ? '#fbbf24' : '#b45309';
+      ctx.fillStyle = '#fbbf24';
       ctx.textAlign = 'left';
       ctx.fillText(`均${fmtDv(avgDv)}`, W - padR + 4, Math.min(H - padB - 2, Math.max(volTop + 15, avgY + 3)));
 
@@ -1224,15 +1223,15 @@
       const pct = prevC ? ((c / prevC) - 1) * 100 : null;
       const pctCls = (pct ?? 0) >= 0 ? 'up' : 'down';
       const wPct = Math.max(2, Math.round((dv / maxDv) * 100));
-      const barCls = c >= o ? 'bg-emerald-500/70' : 'bg-rose-500/70';
-      return `<tr data-bar-idx="${i}" class="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
-        <td class="py-1.5 pr-2 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">${esc(d)}</td>
-        <td class="py-1.5 px-2 text-right font-medium tabular-nums">${fmtPrice(c)}</td>
+      const barCls = c >= o ? 'bg-emerald-500/80' : 'bg-rose-500/80';
+      return `<tr data-bar-idx="${i}" class="hover:bg-white/5 transition-colors">
+        <td class="py-1.5 pr-2 font-mono text-slate-300 whitespace-nowrap">${esc(d)}</td>
+        <td class="py-1.5 px-2 text-right font-medium text-white tabular-nums">${fmtPrice(c)}</td>
         <td class="py-1.5 px-2 text-right tabular-nums ${pctCls}">${pct != null ? fmtChg(pct) : '—'}</td>
-        <td class="py-1.5 px-2 text-right text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">${(v / 1e4).toFixed(0)}萬</td>
-        <td class="py-1.5 pl-2 text-right font-semibold tabular-nums whitespace-nowrap">
+        <td class="py-1.5 px-2 text-right text-slate-400 tabular-nums whitespace-nowrap">${(v / 1e4).toFixed(0)}萬</td>
+        <td class="py-1.5 pl-2 text-right font-semibold text-slate-100 tabular-nums whitespace-nowrap">
           <div class="inline-flex items-center justify-end gap-2 w-full">
-            <span class="hidden sm:inline-block w-14 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full ${barCls}" style="width:${wPct}%"></span></span>
+            <span class="hidden sm:inline-block w-14 h-1.5 rounded-full bg-white/10 overflow-hidden"><span class="block h-full rounded-full ${barCls}" style="width:${wPct}%"></span></span>
             <span>${fmtDv(dv)}</span>
           </div>
         </td>
@@ -1241,12 +1240,12 @@
 
     dailyBox.innerHTML = `
       <div class="flex items-center justify-between gap-2 flex-wrap mb-2">
-        <span class="text-xs font-semibold">每日成交額明細（${bars.length} 個交易日）</span>
-        <span class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">均額 <strong class="text-slate-700 dark:text-slate-200">${fmtDv(avgDv)}</strong> · 最高 ${fmtDv(maxDv)} · 最低 ${fmtDv(minDv)}</span>
+        <span class="text-xs font-semibold text-white">每日成交額明細（${bars.length} 個交易日）</span>
+        <span class="text-[11px] text-slate-400 tabular-nums">均額 <strong class="text-slate-100">${fmtDv(avgDv)}</strong> · 最高 ${fmtDv(maxDv)} · 最低 ${fmtDv(minDv)}</span>
       </div>
       <div class="max-h-56 overflow-y-auto">
         <table class="w-full text-xs">
-          <thead class="sticky top-0 bg-white dark:bg-slate-900 text-[11px] text-slate-500 border-b border-slate-100 dark:border-slate-800">
+          <thead class="sticky top-0 bg-[#0b0d14] text-[11px] text-slate-400 border-b border-white/10">
             <tr>
               <th class="py-1.5 pr-2 text-left font-medium">日期</th>
               <th class="py-1.5 px-2 text-right font-medium">收盤價</th>
@@ -1255,7 +1254,7 @@
               <th class="py-1.5 pl-2 text-right font-medium">當日成交額</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100 dark:divide-slate-800/70">${rowsHtml}</tbody>
+          <tbody class="divide-y divide-white/10">${rowsHtml}</tbody>
         </table>
       </div>`;
     dailyBox.classList.remove('hidden');
@@ -1640,6 +1639,7 @@
   function updateLiveButtonUi() {
     const dot = $('#live-dot');
     const lbl = $('#live-label');
+    const pill = $('#announce-pill');
     const sess = getUsMarketSession();
     if (dot) {
       dot.classList.remove('paused', 'ext', 'closed');
@@ -1648,6 +1648,10 @@
       else if (sess.code === 'closed') dot.classList.add('closed');
     }
     if (lbl) lbl.textContent = state.autoLive ? sess.label : '自動更新已暫停';
+    if (pill) {
+      const tag = sess.code === 'open' ? 'LIVE' : (sess.code === 'ext' ? (sess.label.includes('盤前') ? '盤前' : '盤後') : '已收市');
+      pill.innerHTML = `<svg viewBox="0 0 24 24" class="w-2.5 h-2.5" fill="currentColor"><path d="M12 2c.6 5.2 4.8 9.4 10 10-5.2.6-9.4 4.8-10 10-.6-5.2-4.8-9.4-10-10 5.2-.6 9.4-4.8 10-10z"/></svg>${tag}`;
+    }
   }
 
   async function refreshLivePage(silent = true) {
@@ -1764,6 +1768,12 @@
     state.nav = nav;
     $$('.row-tick-up, .row-tick-down').forEach((el) => el.classList.remove('row-tick-up', 'row-tick-down'));
     ['list', 'va', 'excl', 'rules', 'sources'].forEach((v) => $(`#view-${v}`).classList.toggle('hidden', v !== nav));
+    const target = $(`#view-${nav}`);
+    if (target) {
+      target.classList.remove('view-enter');
+      void target.offsetWidth;
+      target.classList.add('view-enter');
+    }
     $$('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === nav));
     if (nav === 'va') renderVirtualAssets();
     if (nav === 'excl') renderExclusions();
@@ -1780,6 +1790,10 @@
 
   function bindEvents() {
     $$('.nav-btn').forEach((b) => b.addEventListener('click', () => switchNav(b.dataset.nav)));
+    $('#announce-link')?.addEventListener('click', () => switchNav('sources'));
+    $('#announce-close')?.addEventListener('click', () => $('#top-announce')?.classList.add('hidden'));
+    $('#hero-btn-params')?.addEventListener('click', openSheet);
+    $('#hero-btn-va')?.addEventListener('click', () => switchNav('va'));
     $('#btn-theme').addEventListener('click', () => {
       const dark = document.documentElement.classList.toggle('dark');
       try { localStorage.setItem('nora_theme', dark ? 'dark' : 'light'); } catch {}
@@ -1943,8 +1957,114 @@
   }
 
   // =========================================================================
-  // 13. 啟動
+  // 13. Antigravity 風格輕量互動粒子背景 + 啟動
   // =========================================================================
+  function initHeroParticles() {
+    const canvas = $('#hero-particles');
+    const band = $('#hero-band');
+    if (!canvas || !band) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const ctx = canvas.getContext('2d');
+    const palette = ['#3b82f6', '#2563eb', '#60a5fa', '#6366f1', '#06b6d4', '#f43f5e'];
+    let W = 0, H = 0, dpr = 1;
+    let pts = [];
+    const mouse = { x: -9999, y: -9999, active: false };
+
+    const seed = () => {
+      const count = W < 640 ? 28 : 48;
+      pts = Array.from({ length: count }, (_, i) => ({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        vx: (Math.random() - 0.5) * 0.28,
+        vy: (Math.random() - 0.5) * 0.24,
+        r: 1.4 + Math.random() * 1.8,
+        len: i % 3 === 0 ? 5 + Math.random() * 6 : 0, // 部分呈現 Antigravity 短筆畫微粒
+        ang: Math.random() * Math.PI * 2,
+        vang: (Math.random() - 0.5) * 0.012,
+        col: palette[i % palette.length],
+        alpha: 0.28 + Math.random() * 0.42,
+      }));
+    };
+
+    const resize = () => {
+      const rect = band.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = rect.width;
+      H = rect.height;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (!pts.length) seed();
+    };
+
+    band.addEventListener('mousemove', (ev) => {
+      const r = band.getBoundingClientRect();
+      mouse.x = ev.clientX - r.left;
+      mouse.y = ev.clientY - r.top;
+      mouse.active = true;
+    });
+    band.addEventListener('mouseleave', () => { mouse.active = false; });
+
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(resize).observe(band);
+    } else {
+      window.addEventListener('resize', resize);
+    }
+    resize();
+
+    const step = () => {
+      requestAnimationFrame(step);
+      if (document.hidden || state.nav !== 'list' || !W || !H) return;
+      ctx.clearRect(0, 0, W, H);
+      for (const p of pts) {
+        if (mouse.active) {
+          const dx = p.x - mouse.x;
+          const dy = p.y - mouse.y;
+          const dist2 = dx * dx + dy * dy;
+          if (dist2 > 1 && dist2 < 14000) {
+            const f = (1 - Math.sqrt(dist2) / 118) * 0.35;
+            p.vx += (dx / Math.sqrt(dist2)) * f;
+            p.vy += (dy / Math.sqrt(dist2)) * f;
+          }
+        }
+        p.vx *= 0.985;
+        p.vy *= 0.985;
+        if (Math.abs(p.vx) < 0.08) p.vx += (Math.random() - 0.5) * 0.04;
+        if (Math.abs(p.vy) < 0.08) p.vy += (Math.random() - 0.5) * 0.04;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.ang += p.vang;
+        if (p.x < -12) p.x = W + 12;
+        if (p.x > W + 12) p.x = -12;
+        if (p.y < -12) p.y = H + 12;
+        if (p.y > H + 12) p.y = -12;
+
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.col;
+        ctx.strokeStyle = p.col;
+        if (p.len > 0) {
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.ang);
+          ctx.lineWidth = p.r * 0.85;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-p.len / 2, 0);
+          ctx.lineTo(p.len / 2, 0);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    };
+    requestAnimationFrame(step);
+  }
+
   async function init() {
     loadLocal();
     bindEvents();
@@ -1954,13 +2074,19 @@
       const json = await resp.json();
       state.meta = json.meta;
       state.items = json.items || [];
-      $('#data-stamp').textContent = `全市場 ${state.items.length.toLocaleString()} 檔 · 美股收盤基準日 ${state.meta.asOf}（美東）`;
+      const m = state.meta;
+      $('#data-stamp').textContent = `全市場 ${state.items.length.toLocaleString()} 檔 · 美股收盤基準日 ${m.asOf}（美東）`;
+      const annText = $('#announce-text');
+      if (annText) annText.textContent = `美股收盤基準日 ${m.asOf}（美東）· 全市場 ${m.counts.total.toLocaleString()} 檔 · ${m.counts.withBars.toLocaleString()} 檔含 30 日真實日線`;
+      const heroSub = $('#hero-sub');
+      if (heroSub) heroSub.textContent = `每日自動彙整 NYSE / NASDAQ 共 ${m.counts.total.toLocaleString()} 檔標的（含 ${m.counts.withBars.toLocaleString()} 檔 30 日真實日線），結合三層風控篩選與即時水錶報價。`;
       evaluateAll();
       applyFilters();
       renderRulesAndSources();
       $('#view-loading').classList.add('hidden');
       switchNav('list');
       renderList();
+      initHeroParticles();
       startAutoLive();
     } catch (err) {
       $('#view-loading').innerHTML = `<p class="text-rose-600 font-medium">數據載入失敗（${esc(err.message)}）</p><p class="text-xs text-slate-500 mt-2">請確認已透過 HTTP 伺服器或 GitHub Pages 開啟本站，且 data/universe.json 已生成。</p>`;
