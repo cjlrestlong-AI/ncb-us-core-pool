@@ -5,6 +5,18 @@
   // =========================================================================
   // 1. 方案預設值
   // =========================================================================
+  const HARD_EXCL_DEFAULTS = {
+    exclNonMain: true,      // 排除非主板交易所
+    exclOtc: true,          // 排除 OTC 場外代號
+    exclSpecial: true,      // 排除權證／Unit／Rights／特別股／債券
+    exclSpac: true,         // 排除 SPAC 殼股
+    exclPtp: true,          // 排除 PTP 合夥企業（10% 稅）
+    exclLevEtf: true,       // 排除槓桿／反向／VIX ETF 與 ETN
+    exclVirtualAsset: true, // 排除虛擬資產個股與 ETF
+    exclRsplit: true,       // 排除近 24 月／即將反向拆股
+    exclCompliance: true,   // 排除破產／退市預警／財報重編
+  };
+
   const PRESETS = {
     growth: {
       name: 'NCB 成長版',
@@ -21,6 +33,7 @@
       allowHyEtf: true,      // 允許高收益債 ETF
       dedupe: true,          // 同公司多類別股自動去重
       strictWarn: false,     // 預警帶視為不通過
+      ...HARD_EXCL_DEFAULTS,
     },
     conservative: {
       name: '藍籌保守版',
@@ -37,6 +50,7 @@
       allowHyEtf: false,
       dedupe: true,
       strictWarn: false,
+      ...HARD_EXCL_DEFAULTS,
     },
   };
 
@@ -80,9 +94,9 @@
     params: { ...PRESETS.growth },
     evals: [],
     filtered: [],
-    filters: { q: '', asset: 'all', status: 'pool', hotOnly: false, mineOnly: false, sort: 'dv', page: 1, pageSize: 50 },
+    filters: { q: '', asset: 'all', status: 'pool', hotOnly: false, mineOnly: false, sort: 'dv', sortDir: 'desc', page: 1, pageSize: 50 },
     vaFiltered: [],
-    vaFilters: { q: '', asset: 'all', sort: 'dv', page: 1, pageSize: 50 },
+    vaFilters: { q: '', asset: 'all', sort: 'dv', sortDir: 'desc', page: 1, pageSize: 50 },
     holdings: new Set(),
     notes: {},
     liveQuotes: {},
@@ -185,37 +199,57 @@
     const isHighVolHot = dvM != null && dvM >= p.hotDvM;
     const isHot = Boolean(it.hotList || isHighVolHot);
 
-    // ---------- 第一層：硬性規則（永不豁免） ----------
+    // ---------- 第一層：硬性規則（可在「調整門檻」切換，預設全部開啟） ----------
     // 1. 交易所
     const exOk = isEtf ? ETF_EXCHANGES.has(it.ex) : STOCK_EXCHANGES.has(it.ex);
     if (!exOk) {
-      hardFails.push({ id: 'exchange', label: '非主板交易所', detail: `掛牌於 ${it.ex || '未知'}` });
-      rules.push({ id: 'exchange', name: '掛牌交易所', status: 'fail', hard: true, detail: `${it.ex || '未知'}（要求 ${isEtf ? 'NYSE / NASDAQ / Arca / Cboe' : 'NYSE / NASDAQ'}）` });
+      if (p.exclNonMain) {
+        hardFails.push({ id: 'exchange', label: '非主板交易所', detail: `掛牌於 ${it.ex || '未知'}` });
+        rules.push({ id: 'exchange', name: '掛牌交易所', status: 'fail', hard: true, detail: `${it.ex || '未知'}（要求 ${isEtf ? 'NYSE / NASDAQ / Arca / Cboe' : 'NYSE / NASDAQ'}）` });
+      } else {
+        rules.push({ id: 'exchange', name: '掛牌交易所', status: 'info', detail: `${it.ex || '未知'}（已手動關閉非主板排除）` });
+      }
     } else {
       rules.push({ id: 'exchange', name: '掛牌交易所', status: 'pass', detail: it.ex });
     }
 
     // 2. OTC / 場外代號
     if (RE_OTC_SYM.test(it.s)) {
-      hardFails.push({ id: 'otc', label: 'OTC 場外代號', detail: `${it.s} 屬場外 F/Y/Q 結尾代碼` });
       tags.push({ label: 'OTC', cls: 'tag-bad' });
-      rules.push({ id: 'otc', name: 'OTC／粉單排雷', status: 'fail', hard: true, detail: '場外代號，強制排除' });
+      if (p.exclOtc) {
+        hardFails.push({ id: 'otc', label: 'OTC 場外代號', detail: `${it.s} 屬場外 F/Y/Q 結尾代碼` });
+        rules.push({ id: 'otc', name: 'OTC／粉單排雷', status: 'fail', hard: true, detail: '場外代號，強制排除' });
+      } else {
+        rules.push({ id: 'otc', name: 'OTC／粉單排雷', status: 'info', detail: '場外代號（已手動關閉排除）' });
+      }
     }
 
-    // 3. 特殊證券（Warrant / Unit / Right / Preferred / Notes / SPAC）
+    // 3. 特殊證券（Warrant / Unit / Right / Preferred / Notes / SPAC / PTP）
     const badSecMap = { warrant: 'Warrant 權證', unit: 'Unit 單位股', right: 'Rights 供股權', preferred: 'Preferred 特別股', notes: '債券/票據' };
     if (badSecMap[it.st]) {
-      hardFails.push({ id: 'special', label: badSecMap[it.st], detail: '複雜證券結構，禁止入池' });
       tags.push({ label: badSecMap[it.st], cls: 'tag-bad' });
-      rules.push({ id: 'special', name: '證券結構檢查', status: 'fail', hard: true, detail: badSecMap[it.st] });
+      if (p.exclSpecial) {
+        hardFails.push({ id: 'special', label: badSecMap[it.st], detail: '複雜證券結構，禁止入池' });
+        rules.push({ id: 'special', name: '證券結構檢查', status: 'fail', hard: true, detail: badSecMap[it.st] });
+      } else {
+        rules.push({ id: 'special', name: '證券結構檢查', status: 'info', detail: `${badSecMap[it.st]}（已手動關閉排除）` });
+      }
     } else if (!isEtf && (it.sic === '6770' || RE_SPAC.test(nameAll))) {
-      hardFails.push({ id: 'spac', label: 'SPAC 殼股', detail: it.sic === '6770' ? 'SEC SIC 6770 Blank Checks' : '名稱命中 SPAC 關鍵字' });
       tags.push({ label: 'SPAC', cls: 'tag-bad' });
-      rules.push({ id: 'spac', name: 'SPAC 排雷', status: 'fail', hard: true, detail: 'SPAC 殼股，強制排除' });
+      if (p.exclSpac) {
+        hardFails.push({ id: 'spac', label: 'SPAC 殼股', detail: it.sic === '6770' ? 'SEC SIC 6770 Blank Checks' : '名稱命中 SPAC 關鍵字' });
+        rules.push({ id: 'spac', name: 'SPAC 排雷', status: 'fail', hard: true, detail: 'SPAC 殼股，強制排除' });
+      } else {
+        rules.push({ id: 'spac', name: 'SPAC 排雷', status: 'info', detail: 'SPAC 殼股（已手動關閉排除）' });
+      }
     } else if (RE_PTP.test(nameAll)) {
-      hardFails.push({ id: 'ptp', label: 'PTP (10%稅)', detail: '合夥企業／商品期貨基金，涉 IRS 1446(f) 10% 賣出預扣稅' });
       tags.push({ label: 'PTP 10%稅', cls: 'tag-bad' });
-      rules.push({ id: 'ptp', name: 'PTP 稅務排雷', status: 'fail', hard: true, detail: '涉 IRS 1446(f) 10% 預扣稅，強制排除' });
+      if (p.exclPtp) {
+        hardFails.push({ id: 'ptp', label: 'PTP (10%稅)', detail: '合夥企業／商品期貨基金，涉 IRS 1446(f) 10% 賣出預扣稅' });
+        rules.push({ id: 'ptp', name: 'PTP 稅務排雷', status: 'fail', hard: true, detail: '涉 IRS 1446(f) 10% 預扣稅，強制排除' });
+      } else {
+        rules.push({ id: 'ptp', name: 'PTP 稅務排雷', status: 'info', detail: 'PTP 10% 稅（已手動關閉排除）' });
+      }
     } else {
       rules.push({ id: 'struct', name: '結構與稅務排雷', status: 'pass', detail: '非 SPAC / PTP / 權證 / 特別股' });
     }
@@ -224,9 +258,13 @@
     if (isEtf) {
       const hay = `${it.s} ${nameAll} ${it.cat || ''}`;
       if (RE_ETF_BLOCKED.test(hay)) {
-        hardFails.push({ id: 'etfLev', label: '槓桿／反向 ETF', detail: '頻繁反向拆股與損耗，強制排除' });
         tags.push({ label: '槓桿/反向', cls: 'tag-bad' });
-        rules.push({ id: 'etfLev', name: 'ETF 類型檢查', status: 'fail', hard: true, detail: '槓桿／反向／波動率 ETF 或 ETN' });
+        if (p.exclLevEtf) {
+          hardFails.push({ id: 'etfLev', label: '槓桿／反向 ETF', detail: '頻繁反向拆股與損耗，強制排除' });
+          rules.push({ id: 'etfLev', name: 'ETF 類型檢查', status: 'fail', hard: true, detail: '槓桿／反向／波動率 ETF 或 ETN' });
+        } else {
+          rules.push({ id: 'etfLev', name: 'ETF 類型檢查', status: 'info', detail: '槓桿／反向／波動率 ETF 或 ETN（已手動關閉排除）' });
+        }
       } else if (RE_ETF_HY.test(hay) && !p.allowHyEtf) {
         softFails.push({ id: 'etfHy', label: '高收益債 ETF', detail: '目前方案關閉高收益債 ETF' });
         rules.push({ id: 'etfHy', name: 'ETF 類型檢查', status: 'fail', detail: '高收益債 ETF（可在門檻開啟）' });
@@ -239,32 +277,49 @@
     const isVa = isVirtualAssetItem(it);
     if (isVa) {
       const vaLabel = isEtf ? '虛擬資產 ETF' : '虛擬資產個股';
-      hardFails.push({
-        id: 'virtualAsset',
-        label: vaLabel,
-        detail: isEtf
-          ? '加密貨幣／區塊鏈相關 ETF，核心交易池硬性排除（已歸入「₿ 虛擬資產」專區）'
-          : '加密貨幣交易所／礦企／幣本位儲備等虛擬資產個股，核心交易池硬性排除（已歸入「₿ 虛擬資產」專區）',
-      });
       tags.unshift({ label: '₿ 虛擬資產', cls: 'tag-va' });
-      rules.push({
-        id: 'virtualAsset',
-        name: '虛擬資產排雷',
-        status: 'fail',
-        hard: true,
-        detail: `${vaLabel}，核心交易池硬性排除（已歸入「₿ 虛擬資產」專區）`,
-      });
+      if (p.exclVirtualAsset) {
+        hardFails.push({
+          id: 'virtualAsset',
+          label: vaLabel,
+          detail: isEtf
+            ? '加密貨幣／區塊鏈相關 ETF，核心交易池硬性排除（已歸入「₿ 虛擬資產」專區）'
+            : '加密貨幣交易所／礦企／幣本位儲備等虛擬資產個股，核心交易池硬性排除（已歸入「₿ 虛擬資產」專區）',
+        });
+        rules.push({
+          id: 'virtualAsset',
+          name: '虛擬資產排雷',
+          status: 'fail',
+          hard: true,
+          detail: `${vaLabel}，核心交易池硬性排除（已歸入「₿ 虛擬資產」專區）`,
+        });
+      } else {
+        rules.push({
+          id: 'virtualAsset',
+          name: '虛擬資產排雷',
+          status: 'info',
+          detail: `${vaLabel}（已手動關閉核心池排除）`,
+        });
+      }
     }
 
     // 5. 反向拆股（24 個月內，或即將生效）
     if (it.rs) {
-      hardFails.push({ id: 'rsplit', label: '近 24 月反向拆股', detail: `${it.rs.date}（${it.rs.ratio || 'Reverse'}，來源：${it.rs.src}）` });
       tags.push({ label: '反向拆股', cls: 'tag-bad' });
-      rules.push({ id: 'rsplit', name: '24 個月反向拆股', status: 'fail', hard: true, detail: `${it.rs.date} 發生反向拆股 ${it.rs.ratio || ''}` });
+      if (p.exclRsplit) {
+        hardFails.push({ id: 'rsplit', label: '近 24 月反向拆股', detail: `${it.rs.date}（${it.rs.ratio || 'Reverse'}，來源：${it.rs.src}）` });
+        rules.push({ id: 'rsplit', name: '24 個月反向拆股', status: 'fail', hard: true, detail: `${it.rs.date} 發生反向拆股 ${it.rs.ratio || ''}` });
+      } else {
+        rules.push({ id: 'rsplit', name: '24 個月反向拆股', status: 'info', detail: `${it.rs.date} 發生反向拆股（已手動關閉排除）` });
+      }
     } else if (it.rsUpcoming) {
-      hardFails.push({ id: 'rsplit', label: '即將反向拆股', detail: `預計 ${it.rsUpcoming.date}（${it.rsUpcoming.ratio}）` });
       tags.push({ label: '將反向拆股', cls: 'tag-bad' });
-      rules.push({ id: 'rsplit', name: '24 個月反向拆股', status: 'fail', hard: true, detail: `已公告將於 ${it.rsUpcoming.date} 反向拆股` });
+      if (p.exclRsplit) {
+        hardFails.push({ id: 'rsplit', label: '即將反向拆股', detail: `預計 ${it.rsUpcoming.date}（${it.rsUpcoming.ratio}）` });
+        rules.push({ id: 'rsplit', name: '24 個月反向拆股', status: 'fail', hard: true, detail: `已公告將於 ${it.rsUpcoming.date} 反向拆股` });
+      } else {
+        rules.push({ id: 'rsplit', name: '24 個月反向拆股', status: 'info', detail: `預計 ${it.rsUpcoming.date} 反向拆股（已手動關閉排除）` });
+      }
     } else {
       rules.push({ id: 'rsplit', name: '24 個月反向拆股', status: it.rsChk ? 'pass' : 'info', detail: it.rsChk ? '無記錄' : '未查到拆股記錄' });
     }
@@ -277,9 +332,13 @@
     if (k8.dl) badComp.push(`SEC 8-K 3.01 退市預警（${k8.dl}）`);
     if (k8.rst) badComp.push(`SEC 8-K 4.02 財報重編（${k8.rst}）`);
     if (badComp.length) {
-      hardFails.push({ id: 'compliance', label: '合規／退市異常', detail: badComp.join('；') });
       tags.push({ label: '合規預警', cls: 'tag-bad' });
-      rules.push({ id: 'compliance', name: 'SEC / 交易所合規', status: 'fail', hard: true, detail: badComp.join('；') });
+      if (p.exclCompliance) {
+        hardFails.push({ id: 'compliance', label: '合規／退市異常', detail: badComp.join('；') });
+        rules.push({ id: 'compliance', name: 'SEC / 交易所合規', status: 'fail', hard: true, detail: badComp.join('；') });
+      } else {
+        rules.push({ id: 'compliance', name: 'SEC / 交易所合規', status: 'info', detail: `${badComp.join('；')}（已手動關閉排除）` });
+      }
     } else if (k8.aud) {
       warns.push({ id: 'auditor', label: '更換會計師', detail: `SEC 8-K 4.01（${k8.aud}）` });
       rules.push({ id: 'compliance', name: 'SEC / 交易所合規', status: 'warn', detail: `近 12 月更換會計師（${k8.aud}），建議抽查` });
@@ -363,9 +422,9 @@
 
     // ---------- 准出規則（僅對已持倉標的產生 TTL） ----------
     const exitReasons = [];
-    if (isVa) exitReasons.push(isEtf ? '虛擬資產 ETF' : '虛擬資產個股');
-    if (badComp.length) exitReasons.push(badComp[0]);
-    if (it.rs || it.rsUpcoming) exitReasons.push('反向拆股');
+    if (isVa && p.exclVirtualAsset) exitReasons.push(isEtf ? '虛擬資產 ETF' : '虛擬資產個股');
+    if (badComp.length && p.exclCompliance) exitReasons.push(badComp[0]);
+    if ((it.rs || it.rsUpcoming) && p.exclRsplit) exitReasons.push('反向拆股');
     if (isEtf && dvM != null && dvM < p.etfDvM * 0.6) exitReasons.push(`ETF 均額跌破准出線（$${(p.etfDvM * 0.6).toFixed(1)}M）`);
     if (px != null && px < p.minPrice * 0.8) exitReasons.push(`股價跌破 $${(p.minPrice * 0.8).toFixed(1)}`);
 
@@ -438,6 +497,49 @@
   // =========================================================================
   // 5. 篩選、排序與 KPI
   // =========================================================================
+  const DECISION_RANK = { admit: 1, review: 2, exit: 3, reject: 4 };
+
+  function sortEvaluations(list, sortKey, sortDir = 'desc') {
+    const dir = sortDir === 'asc' ? 1 : -1;
+    const numVal = (e) => {
+      if (sortKey === 'dv') return e.it.dv;
+      if (sortKey === 'size') return e.sizeUsd;
+      if (sortKey === 'price') return (state.liveQuotes[e.it.s]?.px ?? e.it.px);
+      if (sortKey === 'chg') return (state.liveQuotes[e.it.s]?.chg ?? e.it.chg);
+      if (sortKey === 'trend') return e.trend30;
+      if (sortKey === 'decision') return DECISION_RANK[e.decision] ?? 9;
+      return null;
+    };
+    return list.slice().sort((a, b) => {
+      if (sortKey === 'symbol') return a.it.s.localeCompare(b.it.s) * dir;
+      if (sortKey === 'listing') {
+        const av = a.it.ld || '', bv = b.it.ld || '';
+        if (!av && !bv) return 0;
+        if (!av) return 1;
+        if (!bv) return -1;
+        return av.localeCompare(bv) * dir;
+      }
+      const av = numVal(a), bv = numVal(b);
+      const aMiss = av == null || !isFinite(av);
+      const bMiss = bv == null || !isFinite(bv);
+      if (aMiss && bMiss) return a.it.s.localeCompare(b.it.s);
+      if (aMiss) return 1;
+      if (bMiss) return -1;
+      if (av !== bv) return (av - bv) * dir;
+      return (b.it.dv || -1) - (a.it.dv || -1);
+    });
+  }
+
+  function syncSortHeaders(selector, attr, sortKey, sortDir, selectEl) {
+    $$(selector).forEach((th) => {
+      const active = th.dataset[attr] === sortKey;
+      th.classList.toggle('active', active);
+      const arrow = th.querySelector('.sort-arrow');
+      if (arrow) arrow.textContent = active ? (sortDir === 'asc' ? '↑' : '↓') : '↕';
+    });
+    if (selectEl && selectEl.value !== sortKey) selectEl.value = sortKey;
+  }
+
   function applyFilters() {
     const f = state.filters;
     const q = f.q.trim().toLowerCase();
@@ -477,15 +579,7 @@
       );
     }
 
-    const sortFns = {
-      dv: (a, b) => (b.it.dv || -1) - (a.it.dv || -1),
-      size: (a, b) => (b.sizeUsd || -1) - (a.sizeUsd || -1),
-      chg: (a, b) => (b.it.chg ?? -999) - (a.it.chg ?? -999),
-      trend: (a, b) => (b.trend30 ?? -999) - (a.trend30 ?? -999),
-      symbol: (a, b) => a.it.s.localeCompare(b.it.s),
-      listing: (a, b) => (b.it.ld || '').localeCompare(a.it.ld || ''),
-    };
-    out = out.slice().sort(sortFns[f.sort] || sortFns.dv);
+    out = sortEvaluations(out, f.sort, f.sortDir);
     state.filtered = out;
     const maxPage = Math.max(1, Math.ceil(out.length / f.pageSize));
     if (f.page > maxPage) f.page = 1;
@@ -545,6 +639,7 @@
     });
     const isCustom = Object.keys(PRESETS[state.preset]).some((k) => k !== 'name' && state.params[k] !== PRESETS[state.preset][k]);
     $('#custom-dot').classList.toggle('hidden', !isCustom);
+    syncSortHeaders('[data-sort-col]', 'sortCol', f.sort, f.sortDir, $('#sort'));
 
     // 桌面表格
     $('#tbody').innerHTML = slice.map((e) => {
@@ -643,15 +738,7 @@
       );
     }
 
-    const sortFns = {
-      dv: (a, b) => (b.it.dv || -1) - (a.it.dv || -1),
-      size: (a, b) => (b.sizeUsd || -1) - (a.sizeUsd || -1),
-      chg: (a, b) => (b.it.chg ?? -999) - (a.it.chg ?? -999),
-      trend: (a, b) => (b.trend30 ?? -999) - (a.trend30 ?? -999),
-      symbol: (a, b) => a.it.s.localeCompare(b.it.s),
-      listing: (a, b) => (b.it.ld || '').localeCompare(a.it.ld || ''),
-    };
-    out = out.slice().sort(sortFns[f.sort] || sortFns.dv);
+    out = sortEvaluations(out, f.sort, f.sortDir);
     state.vaFiltered = out;
 
     const total = out.length;
@@ -666,6 +753,7 @@
     $('#va-pg-next').disabled = f.page >= maxPage;
     $('#va-empty').classList.toggle('hidden', total > 0);
     $$('[data-va-asset]').forEach((b) => b.classList.toggle('active', b.dataset.vaAsset === f.asset));
+    syncSortHeaders('[data-va-sort-col]', 'vaSortCol', f.sort, f.sortDir, $('#va-sort'));
 
     $('#va-tbody').innerHTML = slice.map((e) => {
       const it = e.it;
@@ -1003,17 +1091,28 @@
   // 8. 調整門檻側欄
   // =========================================================================
   const PARAM_SPEC = [
-    { group: '股票門檻', items: [
+    { group: '① 硬性剔除規則（預設全部開啟）', items: [
+      { k: 'exclNonMain', label: '排除非主板交易所', type: 'bool', hint: '股票限 NYSE／NASDAQ；ETF 另含 NYSE Arca、Cboe BZX。' },
+      { k: 'exclOtc', label: '排除 OTC 場外代號', type: 'bool', hint: '排除 F／Y／Q 結尾之場外或破產代碼。' },
+      { k: 'exclSpecial', label: '排除特殊證券結構', type: 'bool', hint: '排除權證 (Warrant)、Unit、Rights、特別股與債券／票據。' },
+      { k: 'exclSpac', label: '排除 SPAC 殼股', type: 'bool', hint: '依 SEC SIC 6770 與名稱關鍵字識別空白支票公司。' },
+      { k: 'exclPtp', label: '排除 PTP 合夥企業（10% 預扣稅）', type: 'bool', hint: '避開 IRS 1446(f) 賣出 10% 預扣稅標的。' },
+      { k: 'exclLevEtf', label: '排除槓桿／反向／VIX ETF 與 ETN', type: 'bool', hint: '排除 2x／3x、反向、波動率 ETF 與 ETN。' },
+      { k: 'exclVirtualAsset', label: '排除虛擬資產個股與 ETF', type: 'bool', hint: '關閉後虛擬資產標的將重新參與核心池評分（仍保留於專區）。' },
+      { k: 'exclRsplit', label: '排除反向拆股（近 24 月／即將生效）', type: 'bool', hint: '排除近期或已公告即將反向拆股的標的。' },
+      { k: 'exclCompliance', label: '排除合規／退市／破產異常', type: 'bool', hint: '排除 Nasdaq 財務異常與 SEC 8-K 破產／退市預警／財報重編。' },
+    ]},
+    { group: '② 股票量化門檻', items: [
       { k: 'minMcapB', label: '市值下限', unit: '億美元', min: 0, max: 5000, step: 5 },
       { k: 'stockDvM', label: '30 日均成交額', unit: '百萬美元', min: 0, max: 500, step: 5 },
       { k: 'minPrice', label: '收盤價下限', unit: '美元', min: 0, max: 100, step: 1 },
       { k: 'stockSvW', label: '30 日均成交量', unit: '萬股（0=不限）', min: 0, max: 500, step: 10 },
     ]},
-    { group: 'ETF 門檻', items: [
+    { group: '② ETF 量化門檻', items: [
       { k: 'etfAumB', label: 'ETF 資產規模 (AUM)', unit: '億美元', min: 0, max: 500, step: 1 },
       { k: 'etfDvM', label: 'ETF 30 日均成交額', unit: '百萬美元', min: 0, max: 200, step: 5 },
     ]},
-    { group: '熱門豁免與共用規則', items: [
+    { group: '③ 熱門豁免與共用規則', items: [
       { k: 'hotRescue', label: '啟用熱門豁免（不錯殺熱門股）', type: 'bool', hint: '熱門股只差市值／股價／上市月數時，降為待覆核而非剔除。' },
       { k: 'hotDvM', label: '高成交自動視為熱門', unit: '百萬美元/日', min: 20, max: 1000, step: 10 },
       { k: 'minMonths', label: '上市滿月數', unit: '個月', min: 0, max: 36, step: 1 },
@@ -1274,14 +1373,40 @@
       clearTimeout(searchTimer);
       searchTimer = setTimeout(() => { state.filters.q = e.target.value; state.filters.page = 1; applyFilters(); renderList(); }, 120);
     });
-    $('#sort').addEventListener('change', (e) => { state.filters.sort = e.target.value; state.filters.page = 1; applyFilters(); renderList(); });
+    $('#sort').addEventListener('change', (e) => {
+      const k = e.target.value;
+      state.filters.sort = k;
+      state.filters.sortDir = (k === 'symbol' || k === 'decision') ? 'asc' : 'desc';
+      state.filters.page = 1;
+      applyFilters(); renderList();
+    });
+    $$('[data-sort-col]').forEach((th) => th.addEventListener('click', () => {
+      const k = th.dataset.sortCol;
+      if (state.filters.sort === k) state.filters.sortDir = state.filters.sortDir === 'desc' ? 'asc' : 'desc';
+      else { state.filters.sort = k; state.filters.sortDir = (k === 'symbol' || k === 'decision') ? 'asc' : 'desc'; }
+      state.filters.page = 1;
+      applyFilters(); renderList();
+    }));
 
     let vaSearchTimer;
     $('#va-search').addEventListener('input', (e) => {
       clearTimeout(vaSearchTimer);
       vaSearchTimer = setTimeout(() => { state.vaFilters.q = e.target.value; state.vaFilters.page = 1; renderVirtualAssets(); }, 120);
     });
-    $('#va-sort').addEventListener('change', (e) => { state.vaFilters.sort = e.target.value; state.vaFilters.page = 1; renderVirtualAssets(); });
+    $('#va-sort').addEventListener('change', (e) => {
+      const k = e.target.value;
+      state.vaFilters.sort = k;
+      state.vaFilters.sortDir = (k === 'symbol' || k === 'decision') ? 'asc' : 'desc';
+      state.vaFilters.page = 1;
+      renderVirtualAssets();
+    });
+    $$('[data-va-sort-col]').forEach((th) => th.addEventListener('click', () => {
+      const k = th.dataset.vaSortCol;
+      if (state.vaFilters.sort === k) state.vaFilters.sortDir = state.vaFilters.sortDir === 'desc' ? 'asc' : 'desc';
+      else { state.vaFilters.sort = k; state.vaFilters.sortDir = (k === 'symbol' || k === 'decision') ? 'asc' : 'desc'; }
+      state.vaFilters.page = 1;
+      renderVirtualAssets();
+    }));
     $$('[data-va-asset]').forEach((b) => b.addEventListener('click', () => {
       state.vaFilters.asset = b.dataset.vaAsset; state.vaFilters.page = 1; renderVirtualAssets();
     }));

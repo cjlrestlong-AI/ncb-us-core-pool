@@ -426,6 +426,59 @@ def sa_etf_info(sym: str):
     return out
 
 
+def sa_etf_screener_bulk() -> dict:
+    """批次從 StockAnalysis ETF Screener JSON API 抓取全量 ETF 的 AUM / 類別 / 成立日。"""
+    out = {}
+    for page in range(1, 20):
+        url = (
+            "https://stockanalysis.com/api/screener/e/f"
+            f"?m=aum&s=desc&c=s,aum,etfCategory,assetClass,inceptionDate&p={page}&i=etf"
+        )
+        j = http_json(url, headers={"Accept": "application/json"}, limiter=SA_RL, retries=2)
+        rows = ((j or {}).get("data") or {}).get("data") or []
+        if not rows:
+            break
+        for r in rows:
+            sym = canon(r.get("s") or "")
+            if not sym:
+                continue
+            item = {"checked": TODAY.isoformat()}
+            aum = r.get("aum")
+            if isinstance(aum, (int, float)) and aum > 0:
+                item["aum"] = float(aum)
+            elif isinstance(aum, str):
+                v = parse_money_suffix(aum)
+                if v:
+                    item["aum"] = v
+            if r.get("inceptionDate"):
+                item["inception"] = str(r["inceptionDate"])[:10]
+            if r.get("etfCategory"):
+                item["category"] = str(r["etfCategory"])
+            if r.get("assetClass"):
+                item["assetClass"] = str(r["assetClass"])
+            out[sym] = item
+        if len(rows) < 500:
+            break
+    log(f"StockAnalysis ETF Screener 批次補充：{len(out)} 檔")
+    return out
+
+
+def nasdaq_etf_aum(sym: str):
+    """備援：從 Nasdaq 官方 ETF Summary API 補充 TotalAssets (AUM)。"""
+    j = nasdaq_json(
+        f"https://api.nasdaq.com/api/quote/{urllib.parse.quote(sym)}/summary?assetclass=etf",
+        retries=1,
+    )
+    sd = ((j or {}).get("data") or {}).get("summaryData") or {}
+    val = (sd.get("TotalAssets") or {}).get("value") or (sd.get("MarketCap") or {}).get("value")
+    if not val or val in ("N/A", "--"):
+        return None
+    aum = parse_money_suffix(str(val))
+    if not aum:
+        return None
+    return {"checked": TODAY.isoformat(), "aum": aum}
+
+
 EIGHTK_ITEMS = {
     "1.03": "bk",    # Bankruptcy or Receivership
     "3.01": "dl",    # Notice of Delisting / Failure to Satisfy Listing Rule
@@ -612,17 +665,31 @@ def main() -> int:
             etf_cands.append(sym)
     log(f"預篩候選：股票 {len(stock_cands)} 檔、ETF {len(etf_cands)} 檔")
 
-    # ---- ETF 資訊（AUM / 成立日），快取 7 天 ----
+    # ---- ETF 資訊（AUM / 成立日），優先批次 API，再單檔補缺 + Nasdaq Summary 備援 ----
     etf_cache_path = os.path.join(CACHE_DIR, "etf_info.json")
     etf_cache = load_json(etf_cache_path, {})
     stale = (TODAY - dt.timedelta(days=7)).isoformat()
-    need = [s for s in etf_cands if (etf_cache.get(s) or {}).get("checked", "") < stale]
+    bulk_etfs = sa_etf_screener_bulk()
+    for s, v in bulk_etfs.items():
+        if s in etf_cache:
+            etf_cache[s].update({k: val for k, val in v.items() if val})
+        else:
+            etf_cache[s] = v
+    need = [s for s in etf_cands if (etf_cache.get(s) or {}).get("checked", "") < stale or not (etf_cache.get(s) or {}).get("aum")]
     need.sort(key=lambda s: (s not in hot_set, s not in etf_cache, s not in etfs_scr, s))  # 優先熱門與已知 ETF
     res = run_parallel("ETF 資訊 (StockAnalysis)", sa_etf_info, need, workers=4,
-                       budget_sec=min(450, time_left() * 0.16))
+                       budget_sec=min(300, time_left() * 0.12))
     for s, v in res.items():
         if v:
-            etf_cache[s] = v
+            etf_cache[s] = {**(etf_cache.get(s) or {}), **v}
+    # 針對仍缺 AUM 的 ETF，改用 Nasdaq 官方 ETF Summary API 補抓
+    need_nq = [s for s in etf_cands if not (etf_cache.get(s) or {}).get("aum")]
+    if need_nq:
+        res_nq = run_parallel("ETF AUM 備援 (Nasdaq Summary)", nasdaq_etf_aum, need_nq, workers=10,
+                              budget_sec=min(240, time_left() * 0.10))
+        for s, v in res_nq.items():
+            if v and v.get("aum"):
+                etf_cache[s] = {**(etf_cache.get(s) or {}), **v}
     save_json(etf_cache_path, etf_cache, compact=False)
     for s in etf_cands:
         info = etf_cache.get(s) or {}

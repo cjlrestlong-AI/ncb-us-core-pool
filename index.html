@@ -159,10 +159,12 @@
           <select id="sort" class="select text-xs" aria-label="排序">
             <option value="dv">依 30 日均成交額</option>
             <option value="size">依市值／AUM</option>
+            <option value="price">依價格</option>
             <option value="chg">依當日漲跌</option>
-            <option value="trend">依 30 日漲跌</option>
-            <option value="symbol">依代號 A→Z</option>
+            <option value="trend">依 30 日走勢</option>
+            <option value="symbol">依標的 A→Z</option>
             <option value="listing">依上市日（新→舊）</option>
+            <option value="decision">依判定狀態</option>
           </select>
         </div>
 
@@ -172,13 +174,13 @@
             <thead>
               <tr class="text-left text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40">
                 <th class="th w-10"></th>
-                <th class="th">標的</th>
-                <th class="th text-right">價格</th>
-                <th class="th text-center">30 日走勢</th>
-                <th class="th text-right">市值／AUM</th>
-                <th class="th text-right">30 日均成交額</th>
-                <th class="th">上市</th>
-                <th class="th">判定</th>
+                <th class="th th-sort" data-sort-col="symbol">標的<span class="sort-arrow">↕</span></th>
+                <th class="th th-sort text-right" data-sort-col="price">價格<span class="sort-arrow">↕</span></th>
+                <th class="th th-sort text-center" data-sort-col="trend">30 日走勢<span class="sort-arrow">↕</span></th>
+                <th class="th th-sort text-right" data-sort-col="size">市值／AUM<span class="sort-arrow">↕</span></th>
+                <th class="th th-sort text-right" data-sort-col="dv">30 日均成交額<span class="sort-arrow">↕</span></th>
+                <th class="th th-sort" data-sort-col="listing">上市<span class="sort-arrow">↕</span></th>
+                <th class="th th-sort" data-sort-col="decision">判定<span class="sort-arrow">↕</span></th>
               </tr>
             </thead>
             <tbody id="tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
@@ -249,10 +251,12 @@
           <select id="va-sort" class="select text-xs" aria-label="虛擬資產排序">
             <option value="dv">依 30 日均成交額</option>
             <option value="size">依市值／AUM</option>
+            <option value="price">依價格</option>
             <option value="chg">依當日漲跌</option>
-            <option value="trend">依 30 日漲跌</option>
-            <option value="symbol">依代號 A→Z</option>
+            <option value="trend">依 30 日走勢</option>
+            <option value="symbol">依標的 A→Z</option>
             <option value="listing">依上市日（新→舊）</option>
+            <option value="decision">依主池狀態</option>
           </select>
         </div>
 
@@ -261,13 +265,13 @@
             <thead>
               <tr class="text-left text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40">
                 <th class="th w-10"></th>
-                <th class="th">標的（虛擬資產標籤）</th>
-                <th class="th text-right">價格</th>
-                <th class="th text-center">30 日走勢</th>
-                <th class="th text-right">市值／AUM</th>
-                <th class="th text-right">30 日均成交額</th>
-                <th class="th">上市</th>
-                <th class="th">主池狀態</th>
+                <th class="th th-sort" data-va-sort-col="symbol">標的（虛擬資產標籤）<span class="sort-arrow">↕</span></th>
+                <th class="th th-sort text-right" data-va-sort-col="price">價格<span class="sort-arrow">↕</span></th>
+                <th class="th th-sort text-center" data-va-sort-col="trend">30 日走勢<span class="sort-arrow">↕</span></th>
+                <th class="th th-sort text-right" data-va-sort-col="size">市值／AUM<span class="sort-arrow">↕</span></th>
+                <th class="th th-sort text-right" data-va-sort-col="dv">30 日均成交額<span class="sort-arrow">↕</span></th>
+                <th class="th th-sort" data-va-sort-col="listing">上市<span class="sort-arrow">↕</span></th>
+                <th class="th th-sort" data-va-sort-col="decision">主池狀態<span class="sort-arrow">↕</span></th>
               </tr>
             </thead>
             <tbody id="va-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>

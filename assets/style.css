@@ -54,6 +54,13 @@ html, body { font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, san
 .dot { width: .5rem; height: .5rem; border-radius: 9999px; display: inline-block; }
 
 .th { padding: .7rem .9rem; font-weight: 600; white-space: nowrap; }
+.th-sort { cursor: pointer; user-select: none; transition: color .15s, background .15s; }
+.th-sort:hover { color: #1a73e8; background: rgb(226 232 240 / .45); }
+.dark .th-sort:hover { color: #8ab4f8; background: rgb(51 65 85 / .45); }
+.th-sort.active { color: #1a73e8; }
+.dark .th-sort.active { color: #8ab4f8; }
+.sort-arrow { display: inline-block; margin-left: .25rem; font-size: .7rem; opacity: .35; }
+.th-sort.active .sort-arrow { opacity: 1; }
 .td { padding: .7rem .9rem; vertical-align: middle; }
 .row { cursor: pointer; transition: background .1s; }
 .row:hover { background: rgb(248 250 252); }
