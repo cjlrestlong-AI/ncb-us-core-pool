@@ -42,8 +42,8 @@
 
       <nav class="hidden md:flex items-center gap-1 mx-auto bg-[#f4f5f7] dark:bg-[#1a1d26] p-1 rounded-full" aria-label="主選單">
         <button data-nav="list" class="nav-btn">交易清單</button>
-        <button data-nav="hot" class="nav-btn">🔥 熱門股票區</button>
-        <button data-nav="va" class="nav-btn inline-flex items-center gap-1.5"><span class="va-ico">₿</span>虛擬資產</button>
+        <button data-nav="hot" class="nav-btn inline-flex items-center gap-1.5"><img src="assets/img/icon-hot.svg" alt="" class="w-4 h-4 shrink-0" />熱門股票區</button>
+        <button data-nav="va" class="nav-btn inline-flex items-center gap-1.5"><img src="assets/img/icon-va.svg" alt="" class="w-4 h-4 shrink-0" />虛擬資產</button>
         <button data-nav="excl" class="nav-btn">排除分析</button>
         <button data-nav="rules" class="nav-btn">篩選規則</button>
         <button data-nav="sources" class="nav-btn">數據來源</button>
@@ -62,8 +62,8 @@
     </div>
     <nav class="md:hidden flex items-center gap-1 px-3 pb-2 overflow-x-auto" aria-label="主選單（行動版）">
       <button data-nav="list" class="nav-btn">交易清單</button>
-      <button data-nav="hot" class="nav-btn">🔥 熱門股票區</button>
-      <button data-nav="va" class="nav-btn inline-flex items-center gap-1.5"><span class="va-ico">₿</span>虛擬資產</button>
+      <button data-nav="hot" class="nav-btn inline-flex items-center gap-1.5"><img src="assets/img/icon-hot.svg" alt="" class="w-3.5 h-3.5 shrink-0" />熱門股票區</button>
+      <button data-nav="va" class="nav-btn inline-flex items-center gap-1.5"><img src="assets/img/icon-va.svg" alt="" class="w-3.5 h-3.5 shrink-0" />虛擬資產</button>
       <button data-nav="excl" class="nav-btn">排除分析</button>
       <button data-nav="rules" class="nav-btn">篩選規則</button>
       <button data-nav="sources" class="nav-btn">數據來源</button>
@@ -110,7 +110,7 @@
             每日自動彙整 NYSE / NASDAQ 全市場股票與 ETF，結合三層風控篩選、30 日真實日線與即時水錶報價。
           </p>
           <div class="flex items-center gap-2.5 flex-wrap pt-1">
-            <button id="hero-btn-hot" class="btn-primary">🔥 前往熱門股票區 →</button>
+            <button id="hero-btn-hot" class="btn-primary"><img src="assets/img/icon-hot.svg" alt="" class="w-4 h-4 shrink-0" />前往熱門股票區 →</button>
             <button id="hero-btn-params" class="btn-ghost">調整篩選門檻</button>
           </div>
         </div>
@@ -172,7 +172,7 @@
             <button data-status="review" class="chip">僅待覆核</button>
             <button data-status="reject" class="chip">已剔除</button>
             <button data-status="all" class="chip">全部</button>
-            <button id="chip-hot" class="chip">🔥 熱門</button>
+            <button id="chip-hot" class="chip inline-flex items-center gap-1"><img src="assets/img/icon-hot.svg" alt="" class="w-3.5 h-3.5 shrink-0" />熱門</button>
             <button id="chip-mine" class="chip">★ 我的持倉</button>
             <button id="chip-cn" class="chip">中概股</button>
           </div>
@@ -246,7 +246,7 @@
       <div class="card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-orange-200/80 dark:border-orange-900/60 bg-gradient-to-r from-orange-50/70 via-white to-white dark:from-orange-950/25 dark:via-[#11131a] dark:to-[#11131a]">
         <div class="space-y-1">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="w-7 h-7 rounded-xl bg-orange-500 text-white grid place-items-center font-bold text-sm shrink-0">🔥</span>
+            <img src="assets/img/icon-hot.svg" alt="" class="w-7 h-7 shrink-0" />
             <h2 class="text-lg font-semibold tracking-tight">熱門股票區</h2>
             <span class="tag tag-hot">高關注 · 高流動性</span>
           </div>
@@ -271,7 +271,7 @@
               <button data-hot-asset="all" class="seg-btn">全部</button>
               <button data-hot-asset="stock" class="seg-btn">個股</button>
               <button data-hot-asset="etf" class="seg-btn">ETF</button>
-              <button data-hot-asset="watchlist" class="seg-btn">🔥 熱門清單</button>
+              <button data-hot-asset="watchlist" class="seg-btn inline-flex items-center gap-1"><img src="assets/img/icon-hot.svg" alt="" class="w-3.5 h-3.5 shrink-0" />熱門清單</button>
             </div>
             <button id="hot-copy" class="btn-ghost text-xs" title="複製本專區清單代號">
               <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
@@ -342,9 +342,9 @@
       <div class="card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-emerald-200/80 dark:border-emerald-900/60 bg-gradient-to-r from-emerald-50/70 via-white to-white dark:from-emerald-950/30 dark:via-slate-900 dark:to-slate-900">
         <div class="space-y-1">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="w-7 h-7 rounded-xl bg-emerald-500 text-white grid place-items-center font-bold text-sm shadow-sm shrink-0">₿</span>
+            <img src="assets/img/icon-va.svg" alt="" class="w-7 h-7 shrink-0" />
             <h2 class="text-lg font-bold">虛擬資產專區</h2>
-            <span class="tag tag-va">₿ 虛擬資產</span>
+            <span class="tag tag-va inline-flex items-center gap-1"><img src="assets/img/icon-va.svg" alt="" class="w-3 h-3 shrink-0" />虛擬資產</span>
             <span class="badge badge-reject">核心交易池硬性排除</span>
           </div>
           <p class="text-sm text-slate-600 dark:text-slate-400">涵蓋加密貨幣交易所、礦企、幣本位儲備公司、穩定幣發行商等虛擬資產個股，以及比特幣／以太幣／Solana 等現貨、期貨與區塊鏈 ETF。此類標的已於主交易池硬性排除，獨立集中於本專區供檢視。</p>
@@ -646,6 +646,6 @@
     </div>
   </aside>
 
-  <script src="assets/app.js?v=20261205s"></script>
+  <script src="assets/app.js?v=20261205t"></script>
 </body>
 </html>

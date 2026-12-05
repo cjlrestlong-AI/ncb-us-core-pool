@@ -155,6 +155,8 @@
   // 3. 格式化工具
   // =========================================================================
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const HOT_ICO = '<img src="assets/img/icon-hot.svg" alt="" class="w-3 h-3 inline-block align-[-1px] mr-0.5 shrink-0" />';
+  const VA_ICO = '<img src="assets/img/icon-va.svg" alt="" class="w-3 h-3 inline-block align-[-1px] mr-0.5 shrink-0" />';
 
   function fmtSize(usd) {
     if (usd == null || !isFinite(usd) || usd <= 0) return '—';
@@ -699,8 +701,8 @@
       const inlineTags = [
         it.t === 'etf' ? '<span class="tag tag-etf">ETF</span>' : (it.st === 'adr' ? '<span class="tag tag-adr">ADR</span>' : ''),
         e.isCn ? '<span class="tag tag-cn">中概股</span>' : '',
-        e.isHot ? '<span class="tag tag-hot">🔥 熱門</span>' : '',
-        ...e.tags.slice(0, 2).map((t) => `<span class="tag ${t.cls}">${esc(t.label)}</span>`),
+        e.isHot ? `<span class="tag tag-hot">${HOT_ICO}熱門</span>` : '',
+        ...e.tags.slice(0, 2).map((t) => `<span class="tag ${t.cls}">${t.cls === 'tag-va' ? `${VA_ICO}虛擬資產` : esc(t.label)}</span>`),
       ].filter(Boolean).join(' ');
       const ldTxt = it.ld ? ((it.lsrc || '').includes('年份') ? `${it.ld.slice(0, 4)}年` : it.ld) : '—';
 
@@ -748,8 +750,8 @@
               ${it.cn ? `<span class="text-xs font-medium text-slate-700 dark:text-slate-200">${esc(it.cn)}</span>` : ''}
               ${it.t === 'etf' ? '<span class="tag tag-etf">ETF</span>' : ''}
               ${e.isCn ? '<span class="tag tag-cn">中概股</span>' : ''}
-              ${e.isVa ? '<span class="tag tag-va">₿ 虛擬資產</span>' : ''}
-              ${e.isHot ? '<span class="tag tag-hot">🔥</span>' : ''}
+              ${e.isVa ? `<span class="tag tag-va">${VA_ICO}虛擬資產</span>` : ''}
+              ${e.isHot ? `<span class="tag tag-hot">${HOT_ICO}</span>` : ''}
               ${badgeHtml(e.decision)}
             </div>
             <div class="text-xs text-slate-500 truncate mt-0.5">${esc(it.n)}</div>
@@ -825,10 +827,10 @@
       const px = qLive ? qLive.px : it.px;
       const chg = qLive ? qLive.chg : it.chg;
       const inlineTags = [
-        it.hotList ? '<span class="tag tag-hot">🔥 熱門清單</span>' : '<span class="tag tag-hot">高成交</span>',
+        it.hotList ? `<span class="tag tag-hot">${HOT_ICO}熱門清單</span>` : '<span class="tag tag-hot">高成交</span>',
         it.t === 'etf' ? '<span class="tag tag-etf">ETF</span>' : (it.st === 'adr' ? '<span class="tag tag-adr">ADR</span>' : '<span class="tag tag-muted">個股</span>'),
         e.isCn ? '<span class="tag tag-cn">中概股</span>' : '',
-        e.isVa ? '<span class="tag tag-va">₿ 虛擬資產</span>' : '',
+        e.isVa ? `<span class="tag tag-va">${VA_ICO}虛擬資產</span>` : '',
       ].filter(Boolean).join(' ');
       const ldTxt = it.ld ? ((it.lsrc || '').includes('年份') ? `${it.ld.slice(0, 4)}年` : it.ld) : '—';
 
@@ -873,7 +875,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="font-bold text-base">${esc(it.s)}</span>
               ${it.cn ? `<span class="text-xs font-medium text-slate-700 dark:text-slate-200">${esc(it.cn)}</span>` : ''}
-              <span class="tag tag-hot">${it.hotList ? '🔥 熱門清單' : '高成交'}</span>
+              <span class="tag tag-hot">${it.hotList ? `${HOT_ICO}熱門清單` : '高成交'}</span>
               ${e.isCn ? '<span class="tag tag-cn">中概股</span>' : ''}
               ${badgeHtml(e.decision)}
             </div>
@@ -944,9 +946,9 @@
       const chg = qLive ? qLive.chg : it.chg;
       const otherTags = e.tags.filter((t) => t.cls !== 'tag-va').slice(0, 2);
       const inlineTags = [
-        '<span class="tag tag-va">₿ 虛擬資產</span>',
+        `<span class="tag tag-va">${VA_ICO}虛擬資產</span>`,
         it.t === 'etf' ? '<span class="tag tag-etf">ETF</span>' : (it.st === 'adr' ? '<span class="tag tag-adr">ADR</span>' : '<span class="tag tag-muted">個股</span>'),
-        e.isHot ? '<span class="tag tag-hot">🔥 熱門</span>' : '',
+        e.isHot ? `<span class="tag tag-hot">${HOT_ICO}熱門</span>` : '',
         ...otherTags.map((t) => `<span class="tag ${t.cls}">${esc(t.label)}</span>`),
       ].filter(Boolean).join(' ');
       const ldTxt = it.ld ? ((it.lsrc || '').includes('年份') ? `${it.ld.slice(0, 4)}年` : it.ld) : '—';
@@ -992,7 +994,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="font-bold text-base">${esc(it.s)}</span>
               ${it.cn ? `<span class="text-xs font-medium text-slate-700 dark:text-slate-200">${esc(it.cn)}</span>` : ''}
-              <span class="tag tag-va">₿ 虛擬資產</span>
+              <span class="tag tag-va">${VA_ICO}虛擬資產</span>
               ${it.t === 'etf' ? '<span class="tag tag-etf">ETF</span>' : '<span class="tag tag-muted">個股</span>'}
               ${badgeHtml(e.decision)}
             </div>
@@ -1142,7 +1144,7 @@
     $('#d-symbol').textContent = sym;
     $('#d-badge').innerHTML = badgeHtml(e.decision)
       + (e.isCn ? ' <span class="tag tag-cn">中概股</span>' : '')
-      + (e.isVa ? ' <span class="tag tag-va">₿ 虛擬資產</span>' : '');
+      + (e.isVa ? ` <span class="tag tag-va">${VA_ICO}虛擬資產</span>` : '');
     $('#d-name').textContent = `${it.cn ? `${it.cn} · ` : ''}${it.n} · ${it.ex || '—'}${it.sec ? ` · ${it.sec}` : ''}${it.cat ? ` · ${it.cat}` : ''}`;
     $('#d-price').textContent = fmtPrice(q ? q.px : it.px);
     const chg = q ? q.chg : it.chg;
@@ -1199,7 +1201,7 @@
     ].map(([k, v]) => `<div class="metric"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join('');
 
     // 逐條規則
-    const icoMap = { pass: ['✓', 'ico-pass'], fail: ['✕', 'ico-fail'], warn: ['!', 'ico-warn'], info: ['i', 'ico-info'], hot: ['🔥', 'ico-hot'] };
+    const icoMap = { pass: ['✓', 'ico-pass'], fail: ['✕', 'ico-fail'], warn: ['!', 'ico-warn'], info: ['i', 'ico-info'], hot: [HOT_ICO, 'ico-hot'] };
     $('#d-rules').innerHTML = e.rules.map((r) => {
       const [symIco, cls] = icoMap[r.status] || icoMap.info;
       return `<div class="rule-row"><span class="rule-ico ${cls}">${symIco}</span><div class="min-w-0 flex-1"><div class="font-semibold">${esc(r.name)}${r.hard ? ' <span class="text-[10px] text-rose-500 font-normal">硬性</span>' : ''}</div><div class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">${esc(r.detail)}</div></div></div>`;
