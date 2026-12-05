@@ -126,3 +126,50 @@ html, body { font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, san
 
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: rgb(148 163 184 / .4); border-radius: 9999px; }
+
+/* 自動即時報價呼吸燈與價格更新漸變緩衝 */
+.live-dot { width: .5rem; height: .5rem; border-radius: 9999px; background: #10b981; display: inline-block; flex-shrink: 0; animation: live-breathe 2.4s cubic-bezier(.4,0,.2,1) infinite; }
+.live-dot.paused { background: #94a3b8; animation: none; box-shadow: none; }
+@keyframes live-breathe {
+  0%, 100% { opacity: .55; box-shadow: 0 0 0 0 rgb(16 185 129 / .45); transform: scale(.92); }
+  50% { opacity: 1; box-shadow: 0 0 0 6px rgb(16 185 129 / 0); transform: scale(1.08); }
+}
+
+.px-box { display: inline-block; border-radius: .5rem; padding: .15rem .4rem; margin: -.15rem -.4rem; transition: background-color .5s ease; }
+.px-breathe-up { animation: px-breathe-up 1.6s cubic-bezier(.4,0,.2,1); }
+.px-breathe-down { animation: px-breathe-down 1.6s cubic-bezier(.4,0,.2,1); }
+.px-breathe-sync { animation: px-breathe-sync 1.4s cubic-bezier(.4,0,.2,1); }
+
+@keyframes px-breathe-up {
+  0% { background: transparent; }
+  35% { background: linear-gradient(90deg, rgb(16 185 129 / .04), rgb(16 185 129 / .24), rgb(16 185 129 / .08)); box-shadow: 0 0 12px rgb(16 185 129 / .18); }
+  100% { background: transparent; box-shadow: none; }
+}
+@keyframes px-breathe-down {
+  0% { background: transparent; }
+  35% { background: linear-gradient(90deg, rgb(244 63 94 / .04), rgb(244 63 94 / .24), rgb(244 63 94 / .08)); box-shadow: 0 0 12px rgb(244 63 94 / .18); }
+  100% { background: transparent; box-shadow: none; }
+}
+@keyframes px-breathe-sync {
+  0% { background: transparent; }
+  40% { background: linear-gradient(90deg, rgb(26 115 232 / .03), rgb(26 115 232 / .14), rgb(16 185 129 / .08)); }
+  100% { background: transparent; }
+}
+.dark .px-breathe-up { animation-name: px-breathe-up-dark; }
+.dark .px-breathe-down { animation-name: px-breathe-down-dark; }
+.dark .px-breathe-sync { animation-name: px-breathe-sync-dark; }
+@keyframes px-breathe-up-dark {
+  0% { background: transparent; }
+  35% { background: linear-gradient(90deg, rgb(16 185 129 / .06), rgb(16 185 129 / .28), rgb(16 185 129 / .1)); box-shadow: 0 0 14px rgb(16 185 129 / .22); }
+  100% { background: transparent; box-shadow: none; }
+}
+@keyframes px-breathe-down-dark {
+  0% { background: transparent; }
+  35% { background: linear-gradient(90deg, rgb(244 63 94 / .06), rgb(244 63 94 / .28), rgb(244 63 94 / .1)); box-shadow: 0 0 14px rgb(244 63 94 / .22); }
+  100% { background: transparent; box-shadow: none; }
+}
+@keyframes px-breathe-sync-dark {
+  0% { background: transparent; }
+  40% { background: linear-gradient(90deg, rgb(59 130 246 / .05), rgb(59 130 246 / .18), rgb(16 185 129 / .1)); }
+  100% { background: transparent; }
+}

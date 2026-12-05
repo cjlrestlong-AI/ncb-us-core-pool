@@ -100,6 +100,10 @@
     holdings: new Set(),
     notes: {},
     liveQuotes: {},
+    autoLive: true,
+    liveTimer: null,
+    liveDebounce: null,
+    liveBusy: false,
     drawerSym: null,
     charts: {},
   };
@@ -663,8 +667,10 @@
           <div class="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[260px]">${esc(it.n)} <span class="text-slate-400">· ${esc(it.ex || '—')}</span></div>
         </td>
         <td class="td text-right">
-          <div class="font-semibold">${fmtPrice(px)}</div>
-          <div class="text-xs ${(chg ?? 0) >= 0 ? 'up' : 'down'}">${fmtChg(chg)}${q ? ' <span class="text-[10px] text-emerald-500">●</span>' : ''}</div>
+          <div class="px-box" data-px-box="${esc(it.s)}">
+            <div class="font-semibold" data-px-val="${esc(it.s)}">${fmtPrice(px)}</div>
+            <div class="text-xs ${(chg ?? 0) >= 0 ? 'up' : 'down'}" data-chg-val="${esc(it.s)}">${fmtChg(chg)}${q ? ' <span class="text-[10px] text-emerald-500">●</span>' : ''}</div>
+          </div>
         </td>
         <td class="td text-center">${sparklineSvg(it.cl)}</td>
         <td class="td text-right font-medium">${fmtSize(e.sizeUsd)}</td>
@@ -698,9 +704,9 @@
             </div>
             <div class="text-xs text-slate-500 truncate mt-0.5">${esc(it.n)}</div>
           </div>
-          <div class="text-right shrink-0">
-            <div class="font-semibold">${fmtPrice(px)}</div>
-            <div class="text-xs ${(chg ?? 0) >= 0 ? 'up' : 'down'}">${fmtChg(chg)}</div>
+          <div class="text-right shrink-0 px-box" data-px-box="${esc(it.s)}">
+            <div class="font-semibold" data-px-val="${esc(it.s)}">${fmtPrice(px)}</div>
+            <div class="text-xs ${(chg ?? 0) >= 0 ? 'up' : 'down'}" data-chg-val="${esc(it.s)}">${fmtChg(chg)}${q ? ' <span class="text-[10px] text-emerald-500">●</span>' : ''}</div>
           </div>
         </div>
         <div class="flex items-center justify-between text-xs text-slate-500 mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -710,6 +716,7 @@
         </div>
       </div>`;
     }).join('');
+    scheduleLiveSync();
   }
 
   // =========================================================================
@@ -778,8 +785,10 @@
           <div class="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[280px]">${esc(it.n)} <span class="text-slate-400">· ${esc(it.ex || '—')}</span></div>
         </td>
         <td class="td text-right">
-          <div class="font-semibold">${fmtPrice(px)}</div>
-          <div class="text-xs ${(chg ?? 0) >= 0 ? 'up' : 'down'}">${fmtChg(chg)}${qLive ? ' <span class="text-[10px] text-emerald-500">●</span>' : ''}</div>
+          <div class="px-box" data-px-box="${esc(it.s)}">
+            <div class="font-semibold" data-px-val="${esc(it.s)}">${fmtPrice(px)}</div>
+            <div class="text-xs ${(chg ?? 0) >= 0 ? 'up' : 'down'}" data-chg-val="${esc(it.s)}">${fmtChg(chg)}${qLive ? ' <span class="text-[10px] text-emerald-500">●</span>' : ''}</div>
+          </div>
         </td>
         <td class="td text-center">${sparklineSvg(it.cl)}</td>
         <td class="td text-right font-medium">${fmtSize(e.sizeUsd)}</td>
@@ -811,9 +820,9 @@
             </div>
             <div class="text-xs text-slate-500 truncate mt-0.5">${esc(it.n)}</div>
           </div>
-          <div class="text-right shrink-0">
-            <div class="font-semibold">${fmtPrice(px)}</div>
-            <div class="text-xs ${(chg ?? 0) >= 0 ? 'up' : 'down'}">${fmtChg(chg)}</div>
+          <div class="text-right shrink-0 px-box" data-px-box="${esc(it.s)}">
+            <div class="font-semibold" data-px-val="${esc(it.s)}">${fmtPrice(px)}</div>
+            <div class="text-xs ${(chg ?? 0) >= 0 ? 'up' : 'down'}" data-chg-val="${esc(it.s)}">${fmtChg(chg)}${qLive ? ' <span class="text-[10px] text-emerald-500">●</span>' : ''}</div>
           </div>
         </div>
         <div class="flex items-center justify-between text-xs text-slate-500 mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -823,6 +832,7 @@
         </div>
       </div>`;
     }).join('');
+    scheduleLiveSync();
   }
 
   // =========================================================================
@@ -1276,19 +1286,120 @@
     });
   }
 
-  async function refreshLivePage() {
-    const start = (state.filters.page - 1) * state.filters.pageSize;
-    const syms = state.filtered.slice(start, start + state.filters.pageSize).map((e) => e.it.s);
+  function triggerBreathe(el, cls) {
+    if (!el) return;
+    el.classList.remove('px-breathe-up', 'px-breathe-down', 'px-breathe-sync');
+    void el.offsetWidth;
+    el.classList.add(cls);
+  }
+
+  function applyLiveQuotePatch(qMap) {
+    const syms = Object.keys(qMap);
+    for (const sym of syms) {
+      const next = qMap[sym];
+      const prev = state.liveQuotes[sym];
+      const baseItem = state.items.find((x) => x.s === sym);
+      const oldPx = prev ? prev.px : baseItem?.px;
+      state.liveQuotes[sym] = next;
+
+      let animCls = 'px-breathe-sync';
+      if (oldPx != null && next.px !== oldPx) {
+        animCls = next.px > oldPx ? 'px-breathe-up' : 'px-breathe-down';
+      } else if (prev && prev.px === next.px && prev.chg === next.chg) {
+        animCls = '';
+      }
+
+      const sel = CSS.escape ? CSS.escape(sym) : sym.replace(/"/g, '\\"');
+      document.querySelectorAll(`[data-px-val="${sel}"]`).forEach((el) => { el.textContent = fmtPrice(next.px); });
+      document.querySelectorAll(`[data-chg-val="${sel}"]`).forEach((el) => {
+        el.className = `text-xs ${(next.chg ?? 0) >= 0 ? 'up' : 'down'}`;
+        el.innerHTML = `${fmtChg(next.chg)} <span class="text-[10px] text-emerald-500">●</span>`;
+      });
+      if (animCls) {
+        document.querySelectorAll(`[data-px-box="${sel}"]`).forEach((box) => triggerBreathe(box, animCls));
+      }
+
+      if (state.drawerSym === sym) {
+        const dp = $('#d-price');
+        const dc = $('#d-chg');
+        dp.textContent = fmtPrice(next.px);
+        dc.textContent = fmtChg(next.chg);
+        dc.className = `text-sm font-semibold tabular-nums ${(next.chg ?? 0) >= 0 ? 'up' : 'down'}`;
+        $('#d-asof').textContent = `盤中即時 ${new Date().toLocaleTimeString('zh-Hant', { hour12: false })}`;
+        if (animCls) triggerBreathe(dp, animCls);
+      }
+    }
+  }
+
+  function getVisibleLiveSymbols() {
+    const set = new Set();
+    if (state.nav === 'list') {
+      const start = (state.filters.page - 1) * state.filters.pageSize;
+      state.filtered.slice(start, start + state.filters.pageSize).forEach((e) => set.add(e.it.s));
+    } else if (state.nav === 'va') {
+      const start = (state.vaFilters.page - 1) * state.vaFilters.pageSize;
+      state.vaFiltered.slice(start, start + state.vaFilters.pageSize).forEach((e) => set.add(e.it.s));
+    }
+    if (state.drawerSym) set.add(state.drawerSym);
+    return [...set];
+  }
+
+  function updateLiveButtonUi() {
+    const dot = $('#live-dot');
+    const lbl = $('#live-label');
+    if (dot) dot.classList.toggle('paused', !state.autoLive);
+    if (lbl) lbl.textContent = state.autoLive ? '即時自動更新' : '自動更新已暫停';
+  }
+
+  async function refreshLivePage(silent = true) {
+    if (state.liveBusy || document.hidden) return;
+    const syms = getVisibleLiveSymbols();
     if (!syms.length) return;
-    toast(`正在刷新本頁 ${syms.length} 檔盤中報價…`);
-    const q = await fetchTencentQuotes(syms);
-    const n = Object.keys(q).length;
-    if (n) {
-      Object.assign(state.liveQuotes, q);
-      renderList();
-      toast(`已更新 ${n} 檔盤中即時價`, 'ok');
+    state.liveBusy = true;
+    try {
+      const q = await fetchTencentQuotes(syms);
+      const n = Object.keys(q).length;
+      if (n) {
+        applyLiveQuotePatch(q);
+        if (!silent) toast(`已刷新 ${n} 檔盤中即時價`, 'ok');
+      } else if (!silent) {
+        toast('盤中介面暫時無回應，保留收盤價', 'warn');
+      }
+    } finally {
+      state.liveBusy = false;
+    }
+  }
+
+  function scheduleLiveSync() {
+    if (!state.autoLive) return;
+    clearTimeout(state.liveDebounce);
+    state.liveDebounce = setTimeout(() => refreshLivePage(true), 350);
+  }
+
+  function startAutoLive() {
+    stopAutoLive();
+    state.autoLive = true;
+    updateLiveButtonUi();
+    refreshLivePage(true);
+    state.liveTimer = setInterval(() => {
+      if (state.autoLive && !document.hidden) refreshLivePage(true);
+    }, 8000);
+  }
+
+  function stopAutoLive() {
+    if (state.liveTimer) { clearInterval(state.liveTimer); state.liveTimer = null; }
+    clearTimeout(state.liveDebounce);
+  }
+
+  function toggleAutoLive() {
+    if (state.autoLive) {
+      state.autoLive = false;
+      stopAutoLive();
+      updateLiveButtonUi();
+      toast('已暫停自動即時報價');
     } else {
-      toast('盤中介面暫時無回應，保留收盤價', 'warn');
+      startAutoLive();
+      toast('已開啟自動即時報價（每 8 秒平滑更新）', 'ok');
     }
   }
 
@@ -1373,7 +1484,10 @@
     });
     $('#btn-export').addEventListener('click', exportExcel);
     $('#btn-copy').addEventListener('click', copySymbols);
-    $('#btn-live').addEventListener('click', refreshLivePage);
+    $('#btn-live').addEventListener('click', toggleAutoLive);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && state.autoLive) refreshLivePage(true);
+    });
     $('#va-copy').addEventListener('click', copyVaSymbols);
 
     let searchTimer;
@@ -1541,6 +1655,7 @@
       $('#view-loading').classList.add('hidden');
       switchNav('list');
       renderList();
+      startAutoLive();
     } catch (err) {
       $('#view-loading').innerHTML = `<p class="text-rose-600 font-medium">數據載入失敗（${esc(err.message)}）</p><p class="text-xs text-slate-500 mt-2">請確認已透過 HTTP 伺服器或 GitHub Pages 開啟本站，且 data/universe.json 已生成。</p>`;
     }
