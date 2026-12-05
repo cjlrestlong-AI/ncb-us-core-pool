@@ -1144,9 +1144,18 @@
     const q = state.liveQuotes[sym];
 
     $('#d-symbol').textContent = sym;
-    $('#d-badge').innerHTML = badgeHtml(e.decision)
-      + (e.isCn ? ' <span class="tag tag-cn">中概股</span>' : '')
-      + (e.isVa ? ` <span class="tag tag-va">${VA_ICO}虛擬資產</span>` : '');
+    const dTags = [
+      badgeHtml(e.decision),
+      it.t === 'etf' ? '<span class="tag tag-etf">ETF</span>' : (it.st === 'adr' ? '<span class="tag tag-adr">ADR</span>' : '<span class="tag tag-muted">個股</span>'),
+      e.isHot ? `<span class="tag tag-hot">${HOT_ICO}${it.hotList ? '熱門清單' : '熱門'}</span>` : '',
+      e.isCn ? '<span class="tag tag-cn">中概股</span>' : '',
+      e.isVa ? `<span class="tag tag-va">${VA_ICO}虛擬資產</span>` : '',
+      e.held ? '<span class="tag tag-mine">★ 我的持倉</span>' : '',
+      ...e.tags.filter((t) => t.cls !== 'tag-va').map((t) => `<span class="tag ${t.cls}">${esc(t.label)}</span>`),
+    ].filter(Boolean);
+    const badgeEl = $('#d-badge');
+    badgeEl.className = 'inline-flex items-center gap-1.5 flex-wrap';
+    badgeEl.innerHTML = dTags.join('');
     $('#d-name').textContent = `${it.cn ? `${it.cn} · ` : ''}${it.n} · ${it.ex || '—'}${it.sec ? ` · ${it.sec}` : ''}${it.cat ? ` · ${it.cat}` : ''}`;
     $('#d-price').textContent = fmtPrice(q ? q.px : it.px);
     const chg = q ? q.chg : it.chg;
